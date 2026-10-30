@@ -16,7 +16,24 @@ export interface Profile {
   avatar: string | null;
 }
 
+// Returned by checkForUpdate when GitHub has a newer release than the one running
+export interface UpdateInfo {
+  version: string; // the newer version, e.g. "1.0.4"
+  currentVersion: string; // what's installed right now
+  // true when the app can download + install the update itself (Windows
+  // installer / AppImage). false = just send the user to the releases page.
+  canAutoUpdate: boolean;
+}
+
 export interface ElectronAPI {
+  getAppVersion: () => Promise<string>;
+  // resolves to null when up to date, offline, or the check failed for any reason
+  checkForUpdate: () => Promise<UpdateInfo | null>;
+  openUpdatePage: () => void;
+  // downloads the update and restarts into it. Resolves false if it failed
+  // (if it worked the app quits, so nothing resolves).
+  installUpdate: () => Promise<boolean>;
+  onUpdateProgress: (callback: (percent: number) => void) => void;
   getProfiles: () => Promise<Profile[]>;
   createProfile: (name: string, avatar: string | null) => Promise<Profile[]>;
   editProfile: (
@@ -24,6 +41,7 @@ export interface ElectronAPI {
     newName: string,
     avatar: string | null,
   ) => Promise<Profile[]>;
+  reorderProfiles: (orderedIds: string[]) => Promise<Profile[]>;
   deleteProfile: (id: string) => Promise<Profile[]>;
   minimize: () => void;
   maximize: () => void;

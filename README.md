@@ -34,7 +34,8 @@ While the official Claude app is great, it doesn't support multiple profiles. If
 - **Split View:** Run two profiles side by side in one window, so you can pull from one chat and paste into another without switching. See [Using Split View](#using-split-view).
 - **Quick Switcher:** A custom title bar dropdown lets you instantly bounce between profiles.
 - **Auto-Resume:** The app remembers your last active workspace (and your split view, if you had one open) and loads it automatically on boot.
-- **Profile Management:** Easily create, edit, or wipe all data for specific profiles from the settings menu.
+- **Updates:** On launch the app checks GitHub for a newer release. Windows installs and AppImages can download and install it in-app; `.deb` / pacman installs get a popup linking to the releases page.
+- **Profile Management:** Easily create, edit, reorder, or wipe all data for specific profiles from the settings menu. Drag the grip (⠇) on a profile card to change its position - the title bar dropdown follows the same order. Any profile can be deleted, including Default, as long as at least one profile is left.
 
 ## Using Split View
 

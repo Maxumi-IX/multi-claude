@@ -439,14 +439,30 @@ function closeMainPane(): void {
   updateMenuHighlights();
 }
 
-// promise-based confirm dialog since we can't use the native confirm() with a frameless window
-function showCustomConfirm(message: string): Promise<boolean> {
+// promise-based confirm/alert dialog since we can't use the native confirm()
+// with a frameless window. Pass cancelText = null to get an alert (one button).
+interface DialogOptions {
+  title: string;
+  message: string;
+  confirmText: string;
+  cancelText: string | null;
+  danger: boolean;
+}
+
+function showDialog(opts: DialogOptions): Promise<boolean> {
   return new Promise((resolve) => {
-    requireEl<HTMLElement>("confirm-message").textContent = message;
+    requireEl<HTMLElement>("confirm-title").textContent = opts.title;
+    requireEl<HTMLElement>("confirm-message").textContent = opts.message;
     requireEl<HTMLElement>("confirm-modal").classList.remove("hidden");
 
     const yesBtn = requireEl<HTMLButtonElement>("confirm-yes-btn");
     const cancelBtn = requireEl<HTMLButtonElement>("confirm-cancel-btn");
+
+    yesBtn.style.display = "";
+    yesBtn.textContent = opts.confirmText;
+    yesBtn.className = opts.danger ? "danger-btn" : "primary-btn";
+    cancelBtn.style.display = opts.cancelText === null ? "none" : "";
+    if (opts.cancelText !== null) cancelBtn.textContent = opts.cancelText;
 
     const cleanup = () => {
       yesBtn.onclick = null;
@@ -463,6 +479,77 @@ function showCustomConfirm(message: string): Promise<boolean> {
       resolve(false);
     };
   });
+}
+
+// same modal, but with no buttons - for "please wait" states. Close it with hideBusy().
+function showBusy(title: string, message: string): void {
+  requireEl<HTMLElement>("confirm-title").textContent = title;
+  requireEl<HTMLElement>("confirm-message").textContent = message;
+  requireEl<HTMLButtonElement>("confirm-yes-btn").style.display = "none";
+  requireEl<HTMLButtonElement>("confirm-cancel-btn").style.display = "none";
+  requireEl<HTMLElement>("confirm-modal").classList.remove("hidden");
+}
+
+function hideBusy(): void {
+  requireEl<HTMLElement>("confirm-modal").classList.add("hidden");
+}
+
+function showCustomConfirm(message: string): Promise<boolean> {
+  return showDialog({
+    title: "Are you sure?",
+    message,
+    confirmText: "Delete Profile",
+    cancelText: "Cancel",
+    danger: true,
+  });
+}
+
+function showCustomAlert(title: string, message: string): Promise<boolean> {
+  return showDialog({
+    title,
+    message,
+    confirmText: "OK",
+    cancelText: null,
+    danger: false,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Reordering: drag a card by its grip in Settings > All Profiles. The title
+// bar dropdown just follows the saved order. Only the order changes - the
+// webviews are left alone, so nothing reloads.
+// ---------------------------------------------------------------------------
+let draggedProfileId: string | null = null;
+
+// a press on the grip that never turned into a drag shouldn't leave the card draggable
+document.addEventListener("mouseup", () => {
+  settingsProfileList
+    .querySelectorAll<HTMLElement>(".settings-profile-card")
+    .forEach((c) => (c.draggable = false));
+});
+
+function clearDropIndicators(): void {
+  settingsProfileList
+    .querySelectorAll(".drop-before, .drop-after")
+    .forEach((el) => el.classList.remove("drop-before", "drop-after"));
+}
+
+async function moveProfile(
+  movedId: string,
+  targetId: string,
+  placeAfter: boolean,
+): Promise<void> {
+  if (movedId === targetId) return;
+  const ids = profilesCache.map((p) => p.id).filter((id) => id !== movedId);
+  const targetIndex = ids.indexOf(targetId);
+  if (targetIndex === -1) return;
+  ids.splice(placeAfter ? targetIndex + 1 : targetIndex, 0, movedId);
+
+  // nothing actually moved
+  if (ids.every((id, i) => id === profilesCache[i].id)) return;
+
+  await window.electronAPI.reorderProfiles(ids);
+  await loadProfiles();
 }
 
 async function loadProfiles(): Promise<void> {
@@ -516,6 +603,46 @@ async function loadProfiles(): Promise<void> {
     // settings tab card for the same profile
     const settingsItem = document.createElement("div");
     settingsItem.className = "settings-profile-card";
+    settingsItem.dataset.id = p.id;
+
+    // grip + drag handlers for reordering. The card is only draggable while
+    // the grip is held, so the buttons and text on it behave normally.
+    const grip = document.createElement("span");
+    grip.className = "drag-handle";
+    grip.title = "Drag to reorder";
+    grip.textContent = "\u2807";
+    grip.addEventListener("mousedown", () => (settingsItem.draggable = true));
+
+    settingsItem.addEventListener("dragstart", (e) => {
+      draggedProfileId = p.id;
+      e.dataTransfer!.effectAllowed = "move";
+      e.dataTransfer!.setData("text/plain", p.id);
+      settingsItem.classList.add("dragging");
+    });
+    settingsItem.addEventListener("dragend", () => {
+      draggedProfileId = null;
+      settingsItem.draggable = false;
+      settingsItem.classList.remove("dragging");
+      clearDropIndicators();
+    });
+    settingsItem.addEventListener("dragover", (e) => {
+      if (draggedProfileId === null || draggedProfileId === p.id) return;
+      e.preventDefault(); // allows the drop
+      const rect = settingsItem.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      clearDropIndicators();
+      settingsItem.classList.add(after ? "drop-after" : "drop-before");
+    });
+    settingsItem.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (draggedProfileId === null) return;
+      const rect = settingsItem.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      const movedId = draggedProfileId;
+      draggedProfileId = null;
+      clearDropIndicators();
+      void moveProfile(movedId, p.id, after);
+    });
 
     const identity = document.createElement("div");
     identity.className = "settings-profile-identity";
@@ -523,6 +650,7 @@ async function loadProfiles(): Promise<void> {
       ${avatarHtml(p, "profile-avatar profile-avatar-lg")}
       <span class="settings-profile-name">${p.name}</span>
     `;
+    identity.prepend(grip);
     settingsItem.appendChild(identity);
 
     const actionContainer = document.createElement("div");
@@ -534,27 +662,40 @@ async function loadProfiles(): Promise<void> {
     editBtn.onclick = () => openProfileForm(p);
     actionContainer.appendChild(editBtn);
 
-    // can't delete the Default profile, so just don't render the button for it
-    if (p.id !== "Default") {
-      const deleteBtn = document.createElement("button");
-      deleteBtn.className = "delete-btn";
-      deleteBtn.textContent = "Delete";
-      deleteBtn.onclick = async () => {
-        const confirmDelete = await showCustomConfirm(
-          `Wipe all data for "${p.name}"?`,
+    // any profile can be deleted (Default included), but never the last one
+    const deleteBtn = document.createElement("button");
+    deleteBtn.className = "delete-btn";
+    deleteBtn.textContent = "Delete";
+    deleteBtn.onclick = async () => {
+      if (profilesCache.length <= 1) {
+        await showCustomAlert(
+          "Can't delete this profile",
+          "You can't delete your last profile. Create another one first if you want to replace it.",
         );
-        if (confirmDelete) {
-          await window.electronAPI.deleteProfile(p.id);
-          if (splitProfileId === p.id) setSplitProfile(null);
-          if (primaryProfileId === p.id) {
-            // if you delete the profile you're currently on, bounce back to Default
-            setMainProfile("Default");
-          }
-          await loadProfiles();
+        return;
+      }
+
+      const confirmDelete = await showCustomConfirm(
+        `Wipe all data for "${p.name}"?`,
+      );
+      if (!confirmDelete) return;
+
+      const remaining = await window.electronAPI.deleteProfile(p.id);
+      profilesCache = remaining;
+
+      if (splitProfileId === p.id) setSplitProfile(null);
+      if (primaryProfileId === p.id) {
+        if (splitPane) {
+          // the split view takes over as main without reloading
+          closeMainPane();
+        } else if (remaining.length > 0) {
+          // deleted the profile you're on, so move to the first one left
+          setMainProfile(remaining[0].id);
         }
-      };
-      actionContainer.appendChild(deleteBtn);
-    }
+      }
+      await loadProfiles();
+    };
+    actionContainer.appendChild(deleteBtn);
 
     settingsItem.appendChild(actionContainer);
     settingsProfileList.appendChild(settingsItem);
@@ -578,5 +719,55 @@ async function loadProfiles(): Promise<void> {
   updateMenuHighlights();
 }
 
+// ---------------------------------------------------------------------------
+// Version display + update check. The main process compares our version to the
+// latest GitHub release; we only show a popup when it's actually newer.
+// ---------------------------------------------------------------------------
+async function initVersionAndUpdates(): Promise<void> {
+  const version = await window.electronAPI.getAppVersion();
+  requireEl<HTMLElement>("about-version").textContent = `Version ${version}`;
+
+  const update = await window.electronAPI.checkForUpdate();
+  if (!update) return;
+
+  const wantsUpdate = await showDialog({
+    title: "Update available",
+    message: `Version ${update.version} is available. You're on ${update.currentVersion}.`,
+    confirmText: update.canAutoUpdate ? "Update now" : "Download",
+    cancelText: "Later",
+    danger: false,
+  });
+  if (!wantsUpdate) return;
+
+  // installs that can't update themselves (deb / pacman) get sent to the releases page
+  if (!update.canAutoUpdate) {
+    window.electronAPI.openUpdatePage();
+    return;
+  }
+
+  showBusy("Updating", "Downloading update... 0%");
+  window.electronAPI.onUpdateProgress((percent) => {
+    requireEl<HTMLElement>("confirm-message").textContent =
+      percent >= 100
+        ? "Installing - the app will restart in a moment..."
+        : `Downloading update... ${percent}%`;
+  });
+
+  // on success the app quits and restarts, so we only get past this if it failed
+  const ok = await window.electronAPI.installUpdate();
+  if (ok) return;
+
+  hideBusy();
+  const openPage = await showDialog({
+    title: "Update failed",
+    message: "Couldn't download the update. You can grab it manually instead.",
+    confirmText: "Open download page",
+    cancelText: "Close",
+    danger: false,
+  });
+  if (openPage) window.electronAPI.openUpdatePage();
+}
+
 resetProfileForm();
 loadProfiles();
+void initVersionAndUpdates();

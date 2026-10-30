@@ -21,8 +21,19 @@ interface Profile {
   avatar: string | null;
 }
 
+interface UpdateInfo {
+  version: string;
+  currentVersion: string;
+  canAutoUpdate: boolean;
+}
+
 interface Window {
   electronAPI: {
+    getAppVersion: () => Promise<string>;
+    checkForUpdate: () => Promise<UpdateInfo | null>;
+    openUpdatePage: () => void;
+    installUpdate: () => Promise<boolean>;
+    onUpdateProgress: (callback: (percent: number) => void) => void;
     getProfiles: () => Promise<Profile[]>;
     createProfile: (name: string, avatar: string | null) => Promise<Profile[]>;
     editProfile: (
@@ -30,6 +41,7 @@ interface Window {
       newName: string,
       avatar: string | null,
     ) => Promise<Profile[]>;
+    reorderProfiles: (orderedIds: string[]) => Promise<Profile[]>;
     deleteProfile: (id: string) => Promise<Profile[]>;
     minimize: () => void;
     maximize: () => void;

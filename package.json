@@ -5,7 +5,7 @@
     "email": "121119545+Maxumi-IX@users.noreply.github.com"
   },
   "description": "Desktop client for Claude AI",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "homepage": "https://github.com/Maxumi-IX/multi-claude",
   "main": "dist/main/main.js",
   "scripts": {
@@ -16,7 +16,9 @@
     "build": "npm run prepare-dist && electron-builder --win",
     "build:linux": "npm run prepare-dist && electron-builder --linux AppImage",
     "build:arch": "npm run prepare-dist && electron-builder --linux pacman",
-    "build:deb": "npm run prepare-dist && electron-builder --linux deb"
+    "build:deb": "npm run prepare-dist && electron-builder --linux deb",
+    "release": "npm run prepare-dist && electron-builder --win --publish always",
+    "release:arch": "npm run prepare-dist && electron-builder --linux pacman --publish always"
   },
   "build": {
     "appId": "com.maxumi.multiclaude",
@@ -26,6 +28,14 @@
       "output": "release"
     },
     "files": ["dist/**/*", "public/**/*", "package.json"],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Maxumi-IX",
+        "repo": "multi-claude",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "target": "nsis",
       "icon": "public/icon.ico"
@@ -52,6 +62,9 @@
     "deb": {
       "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "libatspi2.0-0"]
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   },
   "devDependencies": {
     "electron": "43.4.1",

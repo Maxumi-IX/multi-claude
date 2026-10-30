@@ -848,3 +848,44 @@ button:hover {
 #settings-btn:hover .cog-icon {
   transform: rotate(360deg);
 }
+
+/* =============================
+      PROFILE REORDERING
+   ============================== */
+.settings-profile-card {
+  position: relative;
+}
+.drag-handle {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--text-dim);
+  cursor: grab;
+  user-select: none;
+}
+.drag-handle:hover {
+  color: white;
+}
+.settings-profile-card.dragging {
+  opacity: 0.4;
+}
+/* line showing where the dragged profile will land */
+.settings-profile-card.drop-before::before,
+.settings-profile-card.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.settings-profile-card.drop-before::before {
+  top: -5px;
+}
+.settings-profile-card.drop-after::after {
+  bottom: -5px;
+}
