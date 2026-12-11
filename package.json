@@ -1,75 +1,16 @@
 {
-  "name": "multi-claude-desktop",
-  "author": {
-    "name": "Maxumi",
-    "email": "121119545+Maxumi-IX@users.noreply.github.com"
-  },
-  "description": "Desktop client for Claude AI",
-  "version": "1.0.3",
+  "name": "multi-claude",
+  "private": true,
+  "version": "1.0.5-Alpha",
+  "description": "Desktop client built with rust for Claude AI",
   "homepage": "https://github.com/Maxumi-IX/multi-claude",
-  "main": "dist/main/main.js",
   "scripts": {
-    "compile": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json",
-    "copy-assets": "node scripts/copy-assets.js",
-    "prepare-dist": "npm run compile && npm run copy-assets",
-    "start": "npm run prepare-dist && electron .",
-    "build": "npm run prepare-dist && electron-builder --win",
-    "build:linux": "npm run prepare-dist && electron-builder --linux AppImage",
-    "build:arch": "npm run prepare-dist && electron-builder --linux pacman",
-    "build:deb": "npm run prepare-dist && electron-builder --linux deb",
-    "release": "npm run prepare-dist && electron-builder --win --publish always",
-    "release:arch": "npm run prepare-dist && electron-builder --linux pacman --publish always"
-  },
-  "build": {
-    "appId": "com.maxumi.multiclaude",
-    "productName": "Multi Claude Desktop",
-    "artifactName": "${name}-${version}-setup.${ext}",
-    "directories": {
-      "output": "release"
-    },
-    "files": ["dist/**/*", "public/**/*", "package.json"],
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "Maxumi-IX",
-        "repo": "multi-claude",
-        "releaseType": "release"
-      }
-    ],
-    "win": {
-      "target": "nsis",
-      "icon": "public/icon.ico"
-    },
-    "linux": {
-      "target": ["pacman", "deb", "AppImage"],
-      "icon": "public/icons",
-      "category": "Network",
-      "maintainer": "Maxumi <121119545+Maxumi-IX@users.noreply.github.com>"
-    },
-    "nsis": {
-      "oneClick": true,
-      "perMachine": false,
-      "allowElevation": true,
-      "allowToChangeInstallationDirectory": false,
-      "createDesktopShortcut": true,
-      "runAfterFinish": true,
-      "installerIcon": "public/icon.ico",
-      "uninstallerIcon": "public/icon.ico"
-    },
-    "pacman": {
-      "depends": ["gtk3", "libnotify", "nss", "libxss", "libxtst", "at-spi2-core"]
-    },
-    "deb": {
-      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "libatspi2.0-0"]
-    }
-  },
-  "dependencies": {
-    "electron-updater": "^6.3.9"
+    "build:ui": "tsc -p tsconfig.json && node scripts/copy-assets.js",
+    "dev": "tauri dev",
+    "build": "tauri build"
   },
   "devDependencies": {
-    "electron": "43.4.1",
-    "electron-builder": "26.15.3",
-    "typescript": "^5.7.3",
-    "@types/node": "^22.10.5"
+    "@tauri-apps/cli": "^2",
+    "typescript": "^5.7.3"
   }
 }

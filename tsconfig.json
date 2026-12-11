@@ -1,13 +1,20 @@
 {
-  // Not used directly by the build (see tsconfig.main.json /
-  // tsconfig.renderer.json) - this just gives editors/IDEs one config that
-  // covers the whole src/ tree for intellisense and inline type-checking.
-  "extends": "./tsconfig.base.json",
+  // The UI is a plain <script> (no bundler, no imports). "legacy" module
+  // detection keeps renderer.ts a script, so no export boilerplate is emitted.
+  // Tauri's JS API is used through the injected window.__TAURI__ global.
   "compilerOptions": {
-    "module": "node16",
-    "moduleResolution": "node16",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ES2022",
+    "moduleDetection": "legacy",
+    "types": [],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "skipLibCheck": true,
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src/renderer"
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/renderer/**/*.ts"]
 }

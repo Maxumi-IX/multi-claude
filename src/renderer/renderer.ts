@@ -1,8 +1,6 @@
-// Profile and window.electronAPI come from src/renderer/global.d.ts, which
-// is included in this compilation (see tsconfig.renderer.json) as an
-// ambient global script - no import needed, and none is possible here
-// without reintroducing the CommonJS "exports" boilerplate that breaks this
-// file as a <script> tag.
+// Profile, UpdateInfo, TransferResult and window.__TAURI__ come from
+// src/renderer/global.d.ts (ambient globals). This file is a plain <script>,
+// so it must have no top-level import/export.
 
 // Small helper so we fail loudly (at startup) instead of with a vague
 // "possibly null" error somewhere deep in a click handler.
@@ -12,12 +10,55 @@ function requireEl<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
+const invoke = window.__TAURI__.core.invoke;
+
+// thin wrapper over the Rust commands (see src-tauri/src)
+const api = {
+  getAppVersion: () => invoke<string>("get_app_version"),
+  checkForUpdate: () => invoke<UpdateInfo | null>("check_for_update"),
+  openUpdatePage: () => void invoke("open_update_page"),
+  getProfiles: () => invoke<Profile[]>("get_profiles"),
+  createProfile: (name: string, avatar: string | null) =>
+    invoke<Profile[]>("create_profile", { name, avatar }),
+  editProfile: (id: string, newName: string, avatar: string | null) =>
+    invoke<Profile[]>("edit_profile", { id, newName, avatar }),
+  reorderProfiles: (orderedIds: string[]) =>
+    invoke<Profile[]>("reorder_profiles", { orderedIds }),
+  deleteProfile: (id: string) => invoke<Profile[]>("delete_profile", { id }),
+  exportProfiles: (password: string) =>
+    invoke<TransferResult>("export_profiles", { password }),
+  importProfiles: (password: string) =>
+    invoke<TransferResult>("import_profiles", { password }),
+  pickImportFile: () => invoke<boolean>("pick_import_file"),
+  minimize: () => void invoke("window_min"),
+  maximize: () => void invoke("window_max"),
+  close: () => void invoke("window_close"),
+  mountPane: (
+    paneId: string,
+    profileId: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) => invoke("mount_pane", { paneId, profileId, x, y, width, height }),
+  unmountPane: (paneId: string) => invoke("unmount_pane", { paneId }),
+  setPaneBounds: (
+    paneId: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) => invoke("set_pane_bounds", { paneId, x, y, width, height }),
+  setPanesVisible: (visible: boolean) =>
+    invoke("set_panes_visible", { visible }),
+};
+
 document.getElementById("min-btn")!.onclick = () =>
-  window.electronAPI.minimize();
+  api.minimize();
 document.getElementById("max-btn")!.onclick = () =>
-  window.electronAPI.maximize();
+  api.maximize();
 document.getElementById("close-btn")!.onclick = () =>
-  window.electronAPI.close();
+  api.close();
 
 const profileBtn = requireEl<HTMLButtonElement>("profile-btn");
 const profilePopup = requireEl<HTMLDivElement>("profile-popup");
@@ -83,6 +124,103 @@ document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
     document.getElementById(`tab-${btn.dataset.tab}`)!.classList.add("active");
   };
 });
+
+// export / import (Settings > Transfer)
+const transferStatus = requireEl<HTMLElement>("transfer-status");
+const passwordModal = requireEl<HTMLDivElement>("password-modal");
+const passwordInput = requireEl<HTMLInputElement>("password-input");
+const passwordConfirm = requireEl<HTMLInputElement>("password-confirm");
+const passwordError = requireEl<HTMLElement>("password-error");
+const passwordOk = requireEl<HTMLButtonElement>("password-ok-btn");
+const passwordCancel = requireEl<HTMLButtonElement>("password-cancel-btn");
+
+[passwordInput, passwordConfirm].forEach((input) =>
+  input.addEventListener("keypress", (e) => {
+    if (e.key === "Enter") passwordOk.click();
+  }),
+);
+
+// popup that resolves with the typed password, or null if cancelled.
+// confirm = true shows a second field that has to match (used for export).
+function askPassword(
+  title: string,
+  message: string,
+  confirm: boolean,
+  error = "",
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    requireEl<HTMLElement>("password-title").textContent = title;
+    requireEl<HTMLElement>("password-message").textContent = message;
+    passwordInput.value = "";
+    passwordConfirm.value = "";
+    passwordConfirm.style.display = confirm ? "" : "none";
+    passwordError.textContent = error;
+    passwordModal.classList.remove("hidden");
+    passwordInput.focus();
+
+    const finish = (value: string | null) => {
+      passwordOk.onclick = null;
+      passwordCancel.onclick = null;
+      passwordModal.classList.add("hidden");
+      passwordInput.value = "";
+      passwordConfirm.value = "";
+      resolve(value);
+    };
+
+    passwordOk.onclick = () => {
+      if (confirm && passwordInput.value.length < 6) {
+        passwordError.textContent = "Use at least 6 characters.";
+      } else if (confirm && passwordInput.value !== passwordConfirm.value) {
+        passwordError.textContent = "Passwords don't match.";
+      } else if (!passwordInput.value) {
+        passwordError.textContent = "Enter the password.";
+      } else {
+        finish(passwordInput.value);
+      }
+    };
+    passwordCancel.onclick = () => finish(null);
+  });
+}
+
+requireEl<HTMLButtonElement>("export-btn").onclick = async () => {
+  const pw = await askPassword(
+    "Export profiles",
+    "Choose a password to encrypt the backup. You'll need it to import.",
+    true,
+  );
+  if (pw === null) return;
+  transferStatus.textContent = "Working...";
+  const result = await api.exportProfiles(pw);
+  transferStatus.textContent = result.message;
+};
+
+requireEl<HTMLButtonElement>("import-btn").onclick = async () => {
+  // pick the file first, then ask for the password
+  if (!(await api.pickImportFile())) return;
+
+  let error = "";
+  for (;;) {
+    const pw = await askPassword(
+      "Import profiles",
+      "Enter the password for this backup.",
+      false,
+      error,
+    );
+    if (pw === null) {
+      transferStatus.textContent = "Import cancelled.";
+      return;
+    }
+    transferStatus.textContent = "Working...";
+    const result = await api.importProfiles(pw);
+    if (result.wrongPassword) {
+      error = "Wrong password, try again.";
+      continue;
+    }
+    transferStatus.textContent = result.message;
+    if (result.ok) setTimeout(() => location.reload(), 1500);
+    return;
+  }
+};
 
 function switchProfileSubtab(name: string): void {
   document
@@ -213,7 +351,7 @@ profileFormSave.onclick = async () => {
 
   if (editingProfileId === null) {
     // creating a new profile - jump straight into it once it's made
-    const updatedProfiles = await window.electronAPI.createProfile(
+    const updatedProfiles = await api.createProfile(
       name,
       pendingAvatarDataUrl,
     );
@@ -225,7 +363,7 @@ profileFormSave.onclick = async () => {
     setMainProfile(newProfile.id);
     settingsModal.classList.add("hidden");
   } else {
-    await window.electronAPI.editProfile(
+    await api.editProfile(
       editingProfileId,
       name,
       pendingAvatarDataUrl,
@@ -263,11 +401,52 @@ let splitProfileId: string | null = null;
 // Chrome-style tab tucked into the page's bottom corner (only shown while
 // split) with the profile name and a close button.
 interface PaneView {
+  id: string; // matches the native webview on the Rust side
+  mounted: boolean;
   root: HTMLDivElement;
   host: HTMLDivElement;
   label: HTMLSpanElement;
   closeBtn: HTMLButtonElement;
 }
+
+// The claude.ai views are native webviews that the Rust side places over each
+// pane's host element. Commands are sent one at a time, in order, so a resize
+// can never overtake the mount it belongs to.
+let paneOps: Promise<unknown> = Promise.resolve();
+function queuePaneOp(op: () => Promise<unknown>): void {
+  paneOps = paneOps.then(op).catch((e) => console.error(e));
+}
+
+const lastBounds = new Map<string, string>();
+let syncQueued = false;
+
+function boundsKey(r: DOMRect): string {
+  return `${r.left}|${r.top}|${r.width}|${r.height}`;
+}
+
+// push the host elements' current position/size to the native webviews
+function scheduleSync(): void {
+  if (syncQueued) return;
+  syncQueued = true;
+  requestAnimationFrame(() => {
+    syncQueued = false;
+    for (const pane of [mainPane, splitPane]) {
+      if (!pane || !pane.mounted) continue;
+      const r = pane.host.getBoundingClientRect();
+      const key = boundsKey(r);
+      if (lastBounds.get(pane.id) === key) continue;
+      lastBounds.set(pane.id, key);
+      queuePaneOp(() =>
+        api.setPaneBounds(pane.id, r.left, r.top, r.width, r.height),
+      );
+    }
+  });
+}
+
+const paneObserver = new ResizeObserver(() => scheduleSync());
+window.addEventListener("resize", scheduleSync);
+
+let paneCounter = 0;
 
 function createPaneView(): PaneView {
   const root = document.createElement("div");
@@ -292,7 +471,8 @@ function createPaneView(): PaneView {
   tab.append(label, closeBtn);
 
   root.append(host, tab);
-  return { root, host, label, closeBtn };
+  paneObserver.observe(host);
+  return { id: String(++paneCounter), mounted: false, root, host, label, closeBtn };
 }
 
 let mainPane = createPaneView();
@@ -309,11 +489,19 @@ function closeProfilePopup(): void {
 
 // (re)creates the webview inside a pane for the given profile
 function mountIn(pane: PaneView, profileId: string): void {
-  pane.host.innerHTML = "";
-  const wv = document.createElement("webview");
-  wv.setAttribute("partition", `persist:${profileId}`); // this is what actually isolates login/cookies per profile
-  wv.setAttribute("src", "https://claude.ai/chat");
-  pane.host.appendChild(wv);
+  const r = pane.host.getBoundingClientRect();
+  pane.mounted = true;
+  lastBounds.set(pane.id, boundsKey(r));
+  // the profile id picks the storage folder, which is what isolates logins
+  queuePaneOp(() =>
+    api.mountPane(pane.id, profileId, r.left, r.top, r.width, r.height),
+  );
+}
+
+function unmountPane(pane: PaneView): void {
+  pane.mounted = false;
+  lastBounds.delete(pane.id);
+  queuePaneOp(() => api.unmountPane(pane.id));
 }
 
 function profileName(id: string | null): string {
@@ -337,6 +525,7 @@ function updateMenuHighlights(): void {
   });
   webviewContainer.classList.toggle("split-active", splitPane !== null);
   updateTabLabels();
+  scheduleSync();
 }
 
 function setMainProfile(profileId: string): void {
@@ -374,6 +563,7 @@ function startResize(event: MouseEvent): void {
     );
     left.style.flexGrow = String(newLeft);
     right.style.flexGrow = String(total - newLeft);
+    scheduleSync();
   };
   const onUp = () => {
     document.removeEventListener("mousemove", onMove);
@@ -388,6 +578,7 @@ function startResize(event: MouseEvent): void {
 // null closes the split view and leaves just the main view
 function setSplitProfile(profileId: string | null): void {
   if (profileId === null) {
+    if (splitPane) unmountPane(splitPane);
     splitDivider?.remove();
     splitPane?.root.remove();
     splitDivider = null;
@@ -422,6 +613,7 @@ function setSplitProfile(profileId: string | null): void {
 function closeMainPane(): void {
   if (!splitPane || splitProfileId === null) return;
 
+  unmountPane(mainPane);
   splitDivider?.remove();
   mainPane.root.remove();
 
@@ -548,12 +740,12 @@ async function moveProfile(
   // nothing actually moved
   if (ids.every((id, i) => id === profilesCache[i].id)) return;
 
-  await window.electronAPI.reorderProfiles(ids);
+  await api.reorderProfiles(ids);
   await loadProfiles();
 }
 
 async function loadProfiles(): Promise<void> {
-  const profiles = await window.electronAPI.getProfiles();
+  const profiles = await api.getProfiles();
 
   profileList.innerHTML = "";
   settingsProfileList.innerHTML = "";
@@ -680,7 +872,7 @@ async function loadProfiles(): Promise<void> {
       );
       if (!confirmDelete) return;
 
-      const remaining = await window.electronAPI.deleteProfile(p.id);
+      const remaining = await api.deleteProfile(p.id);
       profilesCache = remaining;
 
       if (splitProfileId === p.id) setSplitProfile(null);
@@ -720,54 +912,62 @@ async function loadProfiles(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Version display + update check. The main process compares our version to the
+// Native views always draw above the page, so while one of our own popups or
+// modals is open (or the divider is being dragged) the views are hidden.
+// ---------------------------------------------------------------------------
+let panesVisible = true;
+
+function refreshOverlay(): void {
+  const blocked =
+    !profilePopup.classList.contains("hidden") ||
+    !settingsModal.classList.contains("hidden") ||
+    !requireEl<HTMLElement>("confirm-modal").classList.contains("hidden") ||
+    !passwordModal.classList.contains("hidden") ||
+    webviewContainer.classList.contains("resizing");
+  if (!blocked === panesVisible) return; // nothing changed
+  panesVisible = !blocked;
+  const visible = panesVisible;
+  queuePaneOp(() => api.setPanesVisible(visible));
+}
+
+const overlayObserver = new MutationObserver(refreshOverlay);
+for (const el of [
+  profilePopup,
+  settingsModal,
+  requireEl<HTMLElement>("confirm-modal"),
+  passwordModal,
+  webviewContainer,
+]) {
+  overlayObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
+}
+
+// ---------------------------------------------------------------------------
+// Version display + update check. The backend compares our version to the
 // latest GitHub release; we only show a popup when it's actually newer.
 // ---------------------------------------------------------------------------
 async function initVersionAndUpdates(): Promise<void> {
-  const version = await window.electronAPI.getAppVersion();
+  const version = await api.getAppVersion();
   requireEl<HTMLElement>("about-version").textContent = `Version ${version}`;
 
-  const update = await window.electronAPI.checkForUpdate();
+  const update = await api.checkForUpdate();
   if (!update) return;
 
   const wantsUpdate = await showDialog({
     title: "Update available",
     message: `Version ${update.version} is available. You're on ${update.currentVersion}.`,
-    confirmText: update.canAutoUpdate ? "Update now" : "Download",
+    confirmText: "Download",
     cancelText: "Later",
     danger: false,
   });
-  if (!wantsUpdate) return;
-
-  // installs that can't update themselves (deb / pacman) get sent to the releases page
-  if (!update.canAutoUpdate) {
-    window.electronAPI.openUpdatePage();
-    return;
-  }
-
-  showBusy("Updating", "Downloading update... 0%");
-  window.electronAPI.onUpdateProgress((percent) => {
-    requireEl<HTMLElement>("confirm-message").textContent =
-      percent >= 100
-        ? "Installing - the app will restart in a moment..."
-        : `Downloading update... ${percent}%`;
-  });
-
-  // on success the app quits and restarts, so we only get past this if it failed
-  const ok = await window.electronAPI.installUpdate();
-  if (ok) return;
-
-  hideBusy();
-  const openPage = await showDialog({
-    title: "Update failed",
-    message: "Couldn't download the update. You can grab it manually instead.",
-    confirmText: "Open download page",
-    cancelText: "Close",
-    danger: false,
-  });
-  if (openPage) window.electronAPI.openUpdatePage();
+  if (wantsUpdate) api.openUpdatePage();
 }
 
-resetProfileForm();
-loadProfiles();
-void initVersionAndUpdates();
+async function init(): Promise<void> {
+  // native views outlive a reload of this page, so start from a clean slate
+  await invoke("reset_panes");
+  resetProfileForm();
+  await loadProfiles();
+  void initVersionAndUpdates();
+}
+
+void init();

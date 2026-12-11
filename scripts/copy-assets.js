@@ -1,11 +1,11 @@
-// Copies the static renderer files (html/css) that tsc doesn't touch into
-// dist/renderer, next to the compiled renderer.js, after every build.
+// Copies the static UI files tsc doesn't touch into dist/, next to renderer.js.
 const fs = require("node:fs");
 const path = require("node:path");
 
 const files = [
-  ["src/renderer/index.html", "dist/renderer/index.html"],
-  ["src/renderer/styles.css", "dist/renderer/styles.css"],
+  ["src/renderer/index.html", "dist/index.html"],
+  ["src/renderer/styles.css", "dist/styles.css"],
+  ["public/app-icon.png", "dist/app-icon.png"],
 ];
 
 for (const [from, to] of files) {

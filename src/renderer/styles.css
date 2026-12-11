@@ -889,3 +889,24 @@ button:hover {
 .settings-profile-card.drop-after::after {
   bottom: -5px;
 }
+
+/* =============================
+   TAURI: native webview panes
+   ============================== */
+/* The claude.ai views are native webviews drawn above the page, so the
+   per-pane tab can't overlap them any more - it gets its own strip under the
+   page instead. */
+.pane-tab {
+  position: static;
+  z-index: auto;
+  flex: none;
+  width: 100%;
+  max-width: none;
+  border-radius: 0;
+  border-top: 1px solid #333;
+}
+.pane:last-child .pane-tab {
+  left: auto;
+  right: auto;
+  border-radius: 0;
+}

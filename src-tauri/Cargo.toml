@@ -1,0 +1,23 @@
+[package]
+name = "rusty-claude"
+version = "1.0.3"
+description = "Desktop client for Claude AI"
+authors = ["Maxumi"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# "unstable" = multiwebview (several webviews inside one window)
+tauri = { version = "2", features = ["unstable"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+aes-gcm = "0.10"
+scrypt = "0.11"
+rand = "0.8"
+base64 = "0.22"
+sha2 = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
