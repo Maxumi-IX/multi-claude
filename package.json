@@ -5,7 +5,7 @@
     "email": "121119545+Maxumi-IX@users.noreply.github.com"
   },
   "description": "Desktop client for Claude AI",
-  "version": "1.0.3",
+  "version": "1.0.4-Beta2",
   "homepage": "https://github.com/Maxumi-IX/multi-claude",
   "main": "dist/main/main.js",
   "scripts": {
@@ -18,7 +18,7 @@
     "build:arch": "npm run prepare-dist && electron-builder --linux pacman",
     "build:deb": "npm run prepare-dist && electron-builder --linux deb",
     "release": "npm run prepare-dist && electron-builder --win --publish always",
-    "release:arch": "npm run prepare-dist && electron-builder --linux pacman --publish always"
+    "release:linux": "npm run prepare-dist && electron-builder --linux AppImage pacman deb --publish always"
   },
   "build": {
     "appId": "com.maxumi.multiclaude",
@@ -27,13 +27,18 @@
     "directories": {
       "output": "release"
     },
-    "files": ["dist/**/*", "public/**/*", "package.json"],
+    "files": [
+      "dist/**/*",
+      "public/**/*",
+      "package.json"
+    ],
     "publish": [
       {
         "provider": "github",
         "owner": "Maxumi-IX",
         "repo": "multi-claude",
-        "releaseType": "release"
+        "releaseType": "release",
+        "vPrefixedTagName": false
       }
     ],
     "win": {
@@ -41,7 +46,11 @@
       "icon": "public/icon.ico"
     },
     "linux": {
-      "target": ["pacman", "deb", "AppImage"],
+      "target": [
+        "pacman",
+        "deb",
+        "AppImage"
+      ],
       "icon": "public/icons",
       "category": "Network",
       "maintainer": "Maxumi <121119545+Maxumi-IX@users.noreply.github.com>"
@@ -57,19 +66,38 @@
       "uninstallerIcon": "public/icon.ico"
     },
     "pacman": {
-      "depends": ["gtk3", "libnotify", "nss", "libxss", "libxtst", "at-spi2-core"]
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libxss",
+        "libxtst",
+        "at-spi2-core"
+      ]
     },
     "deb": {
-      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "libatspi2.0-0"]
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "libatspi2.0-0"
+      ]
     }
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "electron-winstaller": "^5.4.4"
   },
   "devDependencies": {
+    "@types/node": "^22.10.5",
     "electron": "43.4.1",
     "electron-builder": "26.15.3",
-    "typescript": "^5.7.3",
-    "@types/node": "^22.10.5"
+    "typescript": "^5.7.3"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true,
+    "electron-winstaller@5.4.4": true
   }
 }

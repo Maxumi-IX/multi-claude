@@ -1,8 +1,9 @@
-import { app, BrowserWindow, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
+import crypto from "node:crypto";
 import { autoUpdater } from "electron-updater";
 import path from "node:path";
 import fs from "node:fs";
-import type { Profile, UpdateInfo } from "../shared/types";
+import type { Profile, TransferResult, UpdateInfo } from "../shared/types";
 
 // where we look for new versions. Needs a published GitHub *Release* (not just
 // a tag) named like v1.0.4 - see checkForUpdate below.
@@ -109,6 +110,214 @@ function saveProfiles(): void {
   fs.writeFileSync(profilesPath, JSON.stringify(profiles));
 }
 
+// ---------------------------------------------------------------------------
+// Profile export / import. A backup holds every profile (name, avatar) plus its
+// claude.ai session cookies, so signing in on another device is one import.
+// Cookies are live logins, so the file is always encrypted with a password
+// (scrypt -> AES-256-GCM) - there is no plain-text export.
+// ---------------------------------------------------------------------------
+const BACKUP_FORMAT = "multi-claude-backup";
+const BACKUP_VERSION = 1;
+
+interface BackupCookie {
+  name: string;
+  value: string;
+  domain?: string;
+  path?: string;
+  secure?: boolean;
+  httpOnly?: boolean;
+  expirationDate?: number;
+  sameSite?: "unspecified" | "no_restriction" | "lax" | "strict";
+}
+
+interface BackupPayload {
+  profiles: (Profile & { cookies: BackupCookie[] })[];
+}
+
+function encryptBackup(payload: BackupPayload, password: string): string {
+  const salt = crypto.randomBytes(16);
+  const iv = crypto.randomBytes(12);
+  const key = crypto.scryptSync(password, salt, 32);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const data = Buffer.concat([
+    cipher.update(JSON.stringify(payload), "utf-8"),
+    cipher.final(),
+  ]);
+  return JSON.stringify({
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    salt: salt.toString("base64"),
+    iv: iv.toString("base64"),
+    tag: cipher.getAuthTag().toString("base64"),
+    data: data.toString("base64"),
+  });
+}
+
+// throws if the file isn't a backup or the password is wrong
+function decryptBackup(raw: string, password: string): BackupPayload {
+  const file = JSON.parse(raw);
+  if (file.format !== BACKUP_FORMAT || file.version !== BACKUP_VERSION) {
+    throw new Error("Not a Multi-Claude backup file.");
+  }
+  const key = crypto.scryptSync(
+    password,
+    Buffer.from(file.salt, "base64"),
+    32,
+  );
+  const decipher = crypto.createDecipheriv(
+    "aes-256-gcm",
+    key,
+    Buffer.from(file.iv, "base64"),
+  );
+  decipher.setAuthTag(Buffer.from(file.tag, "base64"));
+  const json = Buffer.concat([
+    decipher.update(Buffer.from(file.data, "base64")),
+    decipher.final(),
+  ]).toString("utf-8");
+  return JSON.parse(json) as BackupPayload;
+}
+
+async function exportProfiles(password: string): Promise<TransferResult> {
+  if (password.length < 6) {
+    return { ok: false, message: "Use a password of at least 6 characters." };
+  }
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: "Export profiles",
+    defaultPath: "multi-claude-backup.mcbackup",
+    filters: [{ name: "Multi-Claude backup", extensions: ["mcbackup"] }],
+  });
+  if (result.canceled || !result.filePath) {
+    return { ok: false, message: "Export cancelled." };
+  }
+
+  const payload: BackupPayload = { profiles: [] };
+  const counts: string[] = [];
+  for (const p of profiles) {
+    const cookies = await session.fromPartition(`persist:${p.id}`).cookies.get({});
+    counts.push(`${p.name}: ${cookies.length} cookies`);
+    payload.profiles.push({
+      ...p,
+      cookies: cookies.map((c) => ({
+        name: c.name,
+        value: c.value,
+        domain: c.domain,
+        path: c.path,
+        secure: c.secure,
+        httpOnly: c.httpOnly,
+        expirationDate: c.expirationDate,
+        sameSite: c.sameSite,
+      })),
+    });
+  }
+
+  fs.writeFileSync(result.filePath, encryptBackup(payload, password));
+  return {
+    ok: true,
+    message: `Exported ${payload.profiles.length} profile(s) - ${counts.join(", ")}.`,
+  };
+}
+
+// the file picked in the first import step; the password comes after
+let pendingImportPath: string | null = null;
+
+async function pickImportFile(): Promise<boolean> {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Import profiles",
+    properties: ["openFile"],
+    filters: [{ name: "Multi-Claude backup", extensions: ["mcbackup"] }],
+  });
+  if (result.canceled || result.filePaths.length === 0) return false;
+  pendingImportPath = result.filePaths[0];
+  return true;
+}
+
+async function importProfiles(password: string): Promise<TransferResult> {
+  if (!pendingImportPath) {
+    return { ok: false, message: "No backup file selected." };
+  }
+
+  let payload: BackupPayload;
+  try {
+    payload = decryptBackup(fs.readFileSync(pendingImportPath, "utf-8"), password);
+  } catch (e) {
+    const notBackup = e instanceof Error && e.message.startsWith("Not a");
+    return {
+      ok: false,
+      wrongPassword: !notBackup,
+      message: notBackup
+        ? (e as Error).message
+        : "Wrong password, or the file is damaged.",
+    };
+  }
+  pendingImportPath = null;
+
+  let added = 0;
+  let updated = 0;
+  const report: string[] = [];
+  for (const p of payload.profiles ?? []) {
+    if (!p.id || !p.name) continue;
+    const existing = profiles.find((x) => x.id === p.id);
+    if (existing) {
+      existing.name = p.name;
+      existing.avatar = p.avatar || null;
+      updated++;
+    } else {
+      profiles.push({ id: p.id, name: p.name, avatar: p.avatar || null });
+      added++;
+    }
+
+    const ses = session.fromPartition(`persist:${p.id}`);
+    let ok = 0;
+    let failed = 0;
+    let lastError = "";
+    // A brand new partition has never been opened by a webview. Touch its
+    // cookie store first so it's loaded, otherwise the first write into it
+    // can be lost (importing twice used to be needed for new profiles).
+    await ses.cookies.get({});
+    const expected = (p.cookies ?? []).filter((c) => c.domain).length;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      ok = 0;
+      failed = 0;
+      for (const c of p.cookies ?? []) {
+        if (!c.domain) continue;
+        const host = c.domain.replace(/^\./, "");
+        const isHostPrefixed = c.name.startsWith("__Host-");
+        try {
+          await ses.cookies.set({
+            url: `https://${host}${c.path || "/"}`,
+            name: c.name,
+            value: c.value,
+            // __Host- cookies must not carry a domain attribute
+            domain: isHostPrefixed ? undefined : c.domain,
+            path: c.path || "/",
+            secure: c.secure,
+            httpOnly: c.httpOnly,
+            expirationDate: c.expirationDate,
+            sameSite: c.sameSite,
+          });
+          ok++;
+        } catch (e) {
+          // keep going, but remember it so the result message can say what failed
+          failed++;
+          lastError = e instanceof Error ? e.message : String(e);
+        }
+      }
+      await ses.cookies.flushStore();
+      // read back: if fewer cookies are in the jar than we set, go round once more
+      const stored = (await ses.cookies.get({})).length;
+      if (stored >= ok || ok === 0 || expected === 0) break;
+    }
+    report.push(
+      `${p.name}: ${ok} set` + (failed ? `, ${failed} failed (${lastError})` : ""),
+    );
+  }
+  saveProfiles();
+  return {
+    ok: true,
+    message: `Imported ${added} new, updated ${updated} existing. ${report.join("; ")}.`,
+  };
+}
+
 let mainWindow: BrowserWindow;
 
 app.whenReady().then(() => {
@@ -151,6 +360,14 @@ app.whenReady().then(() => {
       return false;
     }
   });
+
+  ipcMain.handle("export-profiles", (_event, password: string) =>
+    exportProfiles(String(password ?? "")),
+  );
+  ipcMain.handle("pick-import-file", () => pickImportFile());
+  ipcMain.handle("import-profiles", (_event, password: string) =>
+    importProfiles(String(password ?? "")),
+  );
 
   ipcMain.handle("get-profiles", () => profiles);
 

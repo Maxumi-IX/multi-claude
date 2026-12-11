@@ -27,6 +27,12 @@ interface UpdateInfo {
   canAutoUpdate: boolean;
 }
 
+interface TransferResult {
+  ok: boolean;
+  message: string;
+  wrongPassword?: boolean;
+}
+
 interface Window {
   electronAPI: {
     getAppVersion: () => Promise<string>;
@@ -43,6 +49,9 @@ interface Window {
     ) => Promise<Profile[]>;
     reorderProfiles: (orderedIds: string[]) => Promise<Profile[]>;
     deleteProfile: (id: string) => Promise<Profile[]>;
+    exportProfiles: (password: string) => Promise<TransferResult>;
+    pickImportFile: () => Promise<boolean>;
+    importProfiles: (password: string) => Promise<TransferResult>;
     minimize: () => void;
     maximize: () => void;
     close: () => void;

@@ -25,6 +25,13 @@ export interface UpdateInfo {
   canAutoUpdate: boolean;
 }
 
+export interface TransferResult {
+  ok: boolean;
+  message: string;
+  // true when decryption failed, so the UI can ask for the password again
+  wrongPassword?: boolean;
+}
+
 export interface ElectronAPI {
   getAppVersion: () => Promise<string>;
   // resolves to null when up to date, offline, or the check failed for any reason
@@ -43,6 +50,11 @@ export interface ElectronAPI {
   ) => Promise<Profile[]>;
   reorderProfiles: (orderedIds: string[]) => Promise<Profile[]>;
   deleteProfile: (id: string) => Promise<Profile[]>;
+  exportProfiles: (password: string) => Promise<TransferResult>;
+  // opens the file picker; resolves false if the user cancelled
+  pickImportFile: () => Promise<boolean>;
+  // decrypts + imports the file chosen by pickImportFile
+  importProfiles: (password: string) => Promise<TransferResult>;
   minimize: () => void;
   maximize: () => void;
   close: () => void;

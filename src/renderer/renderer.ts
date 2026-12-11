@@ -84,6 +84,103 @@ document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
   };
 });
 
+// export / import (Settings > Transfer)
+const transferStatus = requireEl<HTMLElement>("transfer-status");
+const passwordModal = requireEl<HTMLDivElement>("password-modal");
+const passwordInput = requireEl<HTMLInputElement>("password-input");
+const passwordConfirm = requireEl<HTMLInputElement>("password-confirm");
+const passwordError = requireEl<HTMLElement>("password-error");
+const passwordOk = requireEl<HTMLButtonElement>("password-ok-btn");
+const passwordCancel = requireEl<HTMLButtonElement>("password-cancel-btn");
+
+[passwordInput, passwordConfirm].forEach((input) =>
+  input.addEventListener("keypress", (e) => {
+    if (e.key === "Enter") passwordOk.click();
+  }),
+);
+
+// popup that resolves with the typed password, or null if cancelled.
+// confirm = true shows a second field that has to match (used for export).
+function askPassword(
+  title: string,
+  message: string,
+  confirm: boolean,
+  error = "",
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    requireEl<HTMLElement>("password-title").textContent = title;
+    requireEl<HTMLElement>("password-message").textContent = message;
+    passwordInput.value = "";
+    passwordConfirm.value = "";
+    passwordConfirm.style.display = confirm ? "" : "none";
+    passwordError.textContent = error;
+    passwordModal.classList.remove("hidden");
+    passwordInput.focus();
+
+    const finish = (value: string | null) => {
+      passwordOk.onclick = null;
+      passwordCancel.onclick = null;
+      passwordModal.classList.add("hidden");
+      passwordInput.value = "";
+      passwordConfirm.value = "";
+      resolve(value);
+    };
+
+    passwordOk.onclick = () => {
+      if (confirm && passwordInput.value.length < 6) {
+        passwordError.textContent = "Use at least 6 characters.";
+      } else if (confirm && passwordInput.value !== passwordConfirm.value) {
+        passwordError.textContent = "Passwords don't match.";
+      } else if (!passwordInput.value) {
+        passwordError.textContent = "Enter the password.";
+      } else {
+        finish(passwordInput.value);
+      }
+    };
+    passwordCancel.onclick = () => finish(null);
+  });
+}
+
+requireEl<HTMLButtonElement>("export-btn").onclick = async () => {
+  const pw = await askPassword(
+    "Export profiles",
+    "Choose a password to encrypt the backup. You'll need it to import.",
+    true,
+  );
+  if (pw === null) return;
+  transferStatus.textContent = "Working...";
+  const result = await window.electronAPI.exportProfiles(pw);
+  transferStatus.textContent = result.message;
+};
+
+requireEl<HTMLButtonElement>("import-btn").onclick = async () => {
+  // pick the file first, then ask for the password
+  if (!(await window.electronAPI.pickImportFile())) return;
+
+  let error = "";
+  for (;;) {
+    const pw = await askPassword(
+      "Import profiles",
+      "Enter the password for this backup.",
+      false,
+      error,
+    );
+    if (pw === null) {
+      transferStatus.textContent = "Import cancelled.";
+      return;
+    }
+    transferStatus.textContent = "Working...";
+    const result = await window.electronAPI.importProfiles(pw);
+    if (result.wrongPassword) {
+      error = "Wrong password, try again.";
+      continue;
+    }
+    transferStatus.textContent = result.message;
+    if (result.ok) setTimeout(() => location.reload(), 1500);
+    return;
+  }
+};
+
 function switchProfileSubtab(name: string): void {
   document
     .querySelectorAll<HTMLButtonElement>(".subtab-btn")
@@ -312,7 +409,8 @@ function mountIn(pane: PaneView, profileId: string): void {
   pane.host.innerHTML = "";
   const wv = document.createElement("webview");
   wv.setAttribute("partition", `persist:${profileId}`); // this is what actually isolates login/cookies per profile
-  wv.setAttribute("src", "https://claude.ai/chat");
+  // /new is the new-chat screen; bare /chat has no conversation id and lands on a blank page
+  wv.setAttribute("src", "https://claude.ai/new");
   pane.host.appendChild(wv);
 }
 

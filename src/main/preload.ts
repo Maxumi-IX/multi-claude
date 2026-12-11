@@ -19,6 +19,9 @@ const electronAPI: ElectronAPI = {
   reorderProfiles: (orderedIds) =>
     ipcRenderer.invoke("reorder-profiles", orderedIds),
   deleteProfile: (id) => ipcRenderer.invoke("delete-profile", id),
+  exportProfiles: (password) => ipcRenderer.invoke("export-profiles", password),
+  pickImportFile: () => ipcRenderer.invoke("pick-import-file"),
+  importProfiles: (password) => ipcRenderer.invoke("import-profiles", password),
   minimize: () => ipcRenderer.send("window-min"),
   maximize: () => ipcRenderer.send("window-max"),
   close: () => ipcRenderer.send("window-close"),
