@@ -5,24 +5,54 @@
     "email": "121119545+Maxumi-IX@users.noreply.github.com"
   },
   "description": "Desktop client for Claude AI",
+<<<<<<< Updated upstream
   "version": "1.0.4-Beta2",
+=======
+  "desktopName": "com.maxumi.multiclaude",
+  "version": "1.1.1-beta.1",
+>>>>>>> Stashed changes
   "homepage": "https://github.com/Maxumi-IX/multi-claude",
   "main": "dist/main/main.js",
   "scripts": {
     "compile": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json",
     "copy-assets": "node scripts/copy-assets.js",
     "prepare-dist": "npm run compile && npm run copy-assets",
+    "builder": "npm run prepare-dist && electron-builder",
+    "beta-builder": "npm run builder -- -c.extraMetadata.channel=staging -c.appId=com.maxumi.multiclaude.beta -c.directories.output=release-beta",
     "start": "npm run prepare-dist && electron .",
+<<<<<<< Updated upstream
     "build": "npm run prepare-dist && electron-builder --win",
     "build:linux": "npm run prepare-dist && electron-builder --linux AppImage",
     "build:arch": "npm run prepare-dist && electron-builder --linux pacman",
     "build:deb": "npm run prepare-dist && electron-builder --linux deb",
     "release": "npm run prepare-dist && electron-builder --win --publish always",
     "release:linux": "npm run prepare-dist && electron-builder --linux AppImage pacman deb --publish always"
+=======
+    "showcase": "npm run prepare-dist && electron . --showcase",
+    "build:win": "npm run builder -- --win",
+    "build:linux": "npm run builder -- --linux AppImage pacman deb",
+    "build:arch": "npm run builder -- --linux pacman",
+    "build:deb": "npm run builder -- --linux deb",
+    "build:appimage": "npm run builder -- --linux AppImage",
+    "beta:win": "npm run beta-builder -- --win",
+    "beta:linux": "npm run beta-builder -- --linux AppImage pacman deb",
+    "beta:arch": "npm run beta-builder -- --linux pacman",
+    "beta:deb": "npm run beta-builder -- --linux deb",
+    "beta:appimage": "npm run beta-builder -- --linux AppImage",
+    "release": "npm run release:win",
+    "release:win": "npm run prepare-dist && node scripts/publish.js --win --publish always",
+    "release:linux": "npm run prepare-dist && node scripts/publish.js --linux AppImage pacman deb --publish always",
+    "prerelease:win": "npm run prepare-dist && node scripts/publish.js --prerelease --staging --win --publish always",
+    "prerelease:linux": "npm run prepare-dist && node scripts/publish.js --prerelease --staging --linux AppImage pacman deb --publish always",
+    "prerelease:bump": "node scripts/bump-beta.js"
+>>>>>>> Stashed changes
   },
   "build": {
     "appId": "com.maxumi.multiclaude",
     "productName": "Multi Claude Desktop",
+    "extraMetadata": {
+      "channel": "production"
+    },
     "artifactName": "${name}-${version}-setup.${ext}",
     "directories": {
       "output": "release"
@@ -43,7 +73,7 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "public/icon.ico"
+      "icon": "public/favicon-production.ico"
     },
     "linux": {
       "target": [
@@ -53,7 +83,8 @@
       ],
       "icon": "public/icons",
       "category": "Network",
-      "maintainer": "Maxumi <121119545+Maxumi-IX@users.noreply.github.com>"
+      "maintainer": "Maxumi <121119545+Maxumi-IX@users.noreply.github.com>",
+      "syncDesktopName": true
     },
     "nsis": {
       "oneClick": true,
@@ -62,8 +93,8 @@
       "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
       "runAfterFinish": true,
-      "installerIcon": "public/icon.ico",
-      "uninstallerIcon": "public/icon.ico"
+      "installerIcon": "public/favicon-production.ico",
+      "uninstallerIcon": "public/favicon-production.ico"
     },
     "pacman": {
       "depends": [
