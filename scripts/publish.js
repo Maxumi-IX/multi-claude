@@ -6,9 +6,9 @@
 //   --prerelease  EP_PRE_RELEASE=true - the GitHub release is marked as a
 //                 prerelease, so releases/latest skips it (stable-channel
 //                 clients never see betas) while beta-channel clients find it.
-//                 Also repoints the release (and its tag) at the Staging branch,
-//                 since electron-builder otherwise pins them to the repo's
-//                 default branch (main).
+//
+// The GitHub release itself is created here as a draft before electron-builder
+// runs, and published afterwards - see createDraftRelease/publishRelease.
 //   --staging     the beta build overrides (same as beta-builder):
 //                 channel=staging, the .beta appId, release-beta output dir.
 //
@@ -60,114 +60,116 @@ function ghFetch(url, opts) {
   return fetch(url, { ...opts, signal: AbortSignal.timeout(20000) });
 }
 
-// the release immediately before this one, so the change notes can cover
-// exactly the commits it adds. null when this is the first release.
-async function previousTag(currentTag, api, headers) {
+// The release body is the latest local commit: full message plus a link.
+function changeNotes(owner, repo) {
+  const res = spawnSync("git", ["log", "-1", "--format=%H%n%B"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (res.status !== 0) return null;
+  const [sha, ...message] = res.stdout.trim().split("\n");
+  const link = `[\`${sha.slice(0, 7)}\`](https://github.com/${owner}/${repo}/commit/${sha})`;
+  return `${message.join("\n").trim()}\n\n${link}`;
+}
+
+// GitHub's /releases/tags/{tag} never returns drafts, so search the list
+async function findRelease({ api, headers, tag }) {
   const res = await ghFetch(`${api}/releases?per_page=30`, { headers });
   if (!res.ok) return null;
-  const releases = await res.json();
-  const earlier = releases.filter(
-    (r) => !r.draft && r.tag_name !== currentTag,
-  );
-  return earlier[0]?.tag_name ?? null;
+  return (await res.json()).find((r) => r.tag_name === tag) ?? null;
 }
 
-function commitLine(owner, repo, commit) {
-  const message = (commit.commit?.message || "").split("\n")[0].trim();
-  const sha = commit.sha.slice(0, 7);
-  return `- ${message} ([\`${sha}\`](https://github.com/${owner}/${repo}/commit/${commit.sha}))`;
-}
-
-// The release body is the commits behind this release: everything since the
-// previous release tag, or just the newest commit when there's no earlier tag
-// to diff against.
-async function changeNotes(api, headers, owner, repo, tag, previous) {
-  const range = previous ? `${previous}...${tag}` : tag;
-  const res = await ghFetch(`${api}/compare/${range}`, { headers });
-  if (res.ok) {
-    const comparison = await res.json();
-    const commits = comparison.commits || [];
-    if (commits.length) {
-      return commits
-        .map((c) => commitLine(owner, repo, c))
-        .join("\n");
-    }
-  }
-  // no comparison available (deleted tag, identical trees) - fall back to the
-  // single commit the release points at
-  const one = await ghFetch(
-    `${api}/commits?sha=${encodeURIComponent(tag)}&per_page=1`,
-    { headers },
-  );
-  if (!one.ok) return null;
-  const list = await one.json();
-  return list.length ? commitLine(owner, repo, list[0]) : null;
-}
-
-// Fixes up the release electron-builder just created:
-//   - the title gets a "v" prefix (the tag deliberately stays un-prefixed,
-//     since electron-builder names it straight from package.json version)
-//   - an empty body is filled with the commits since the previous release
-//   - electron-builder's createRelease() never sends target_commitish, so
-//     GitHub pins every release - and the tag it auto-creates - to the repo's
-//     default branch (main). For prereleases we repoint both at Staging.
-// `branch` null = stable ship, which stays on the repo's default branch
-async function finalizeRelease(branch) {
-  const token = resolveToken();
-  if (!token) {
-    console.warn("[publish] no GitHub token found; skipping release fixup");
-    return;
-  }
+// Everything the release needs, resolved once so both the pre-build create and
+// the post-build publish agree on it.
+function releaseContext() {
   const pkg = JSON.parse(
     fs.readFileSync(path.join(root, "package.json"), "utf8"),
   );
   const publish =
     (pkg.build && pkg.build.publish && pkg.build.publish[0]) || {};
-  const { owner, repo } = publish;
-  if (!owner || !repo) {
-    console.warn("[publish] no owner/repo in build.publish; skipping fixup");
-    return;
-  }
-  const tag = (publish.vPrefixedTagName === false ? "" : "v") + pkg.version;
-  const headers = {
-    Authorization: `token ${token}`,
-    Accept: "application/vnd.github+json",
-    "User-Agent": "conclave-publish",
+  const token = resolveToken();
+  if (!token || !publish.owner || !publish.repo) return null;
+  return {
+    pkg,
+    token,
+    api: `https://api.github.com/repos/${publish.owner}/${publish.repo}`,
+    owner: publish.owner,
+    repo: publish.repo,
+    // the tag deliberately stays un-prefixed; only the title takes the "v"
+    tag: (publish.vPrefixedTagName === false ? "" : "v") + pkg.version,
+    headers: {
+      Authorization: `token ${token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "conclave-publish",
+    },
   };
-  const jsonHeaders = { ...headers, "Content-Type": "application/json" };
-  const api = `https://api.github.com/repos/${owner}/${repo}`;
+}
 
-  const relRes = await ghFetch(
-    `${api}/releases/tags/${encodeURIComponent(tag)}`,
-    { headers },
-  );
-  if (!relRes.ok) {
-    console.warn(
-      `[publish] release ${tag} not found on GitHub (${relRes.status}); skipping fixup`,
-    );
+// Create the release *before* electron-builder runs, as a draft.
+//
+// electron-builder publishes twice (once per artifact group) and each
+// publisher independently calls createRelease() when it can't find the tag -
+// two concurrent POSTs to /releases for the same tag, and GitHub rejects the
+// loser with 422 "Published releases must have a valid tag" even though the
+// winner succeeded. Making the release up front means both publishers just
+// find it and upload into it. Draft also keeps a half-finished build from
+// showing up as a published release; publishRelease() flips it afterwards.
+async function createDraftRelease(branch) {
+  const ctx = releaseContext();
+  if (!ctx) {
+    console.warn("[publish] no GitHub token/owner/repo; skipping draft release");
     return;
   }
-  const release = await relRes.json();
+  const { api, headers, tag, pkg } = ctx;
+  const jsonHeaders = { ...headers, "Content-Type": "application/json" };
 
-  const patch = branch ? { target_commitish: branch } : {};
-  // GitHub shows release.name as the title and tag_name as the tag, so only
-  // the name takes the prefix
-  if (release.name !== `v${pkg.version}`) {
-    patch.name = `v${pkg.version}`;
+  if (await findRelease(ctx)) {
+    console.log(`[publish] release ${tag} already exists; reusing it`);
+    return;
   }
-  // no hand-written notes? list the commits this release carries
-  if (!release.body || !release.body.trim()) {
-    const notes = await changeNotes(
-      api,
-      headers,
-      owner,
-      repo,
-      tag,
-      await previousTag(tag, api, headers),
-    );
-    if (notes) patch.body = notes;
-    else console.warn("[publish] could not build change notes");
+
+  const body = changeNotes(ctx.owner, ctx.repo);
+
+  const res = await ghFetch(`${api}/releases`, {
+    method: "POST",
+    headers: jsonHeaders,
+    body: JSON.stringify({
+      tag_name: tag,
+      name: `v${pkg.version}`,
+      draft: true,
+      prerelease,
+      ...(branch ? { target_commitish: branch } : {}),
+      ...(body ? { body } : {}),
+    }),
+  });
+  console.log(
+    res.ok
+      ? `[publish] draft release v${pkg.version} created for tag ${tag}`
+      : `[publish] could not create draft release (${res.status}); electron-builder will try instead`,
+  );
+}
+
+// Publish the draft once the artifacts are uploaded, and point it (and its
+// tag) at the right branch. `branch` null = stable, which stays on the repo's
+// default branch.
+async function publishRelease(branch) {
+  const ctx = releaseContext();
+  if (!ctx) return;
+  const { api, headers, tag, pkg } = ctx;
+  const jsonHeaders = { ...headers, "Content-Type": "application/json" };
+
+  const release = await findRelease(ctx);
+  if (!release) {
+    console.warn(`[publish] release ${tag} not found on GitHub; nothing to publish`);
+    return;
   }
+
+  const patch = { draft: false, prerelease };
+  if (branch) patch.target_commitish = branch;
+  if (release.name !== `v${pkg.version}`) patch.name = `v${pkg.version}`;
+  const notes = changeNotes(ctx.owner, ctx.repo);
+  if (notes) patch.body = notes;
+  else console.warn("[publish] could not read the latest commit");
 
   const patchRes = await ghFetch(`${api}/releases/${release.id}`, {
     method: "PATCH",
@@ -176,8 +178,8 @@ async function finalizeRelease(branch) {
   });
   console.log(
     patchRes.ok
-      ? `[publish] release ${tag} updated${patch.name ? ` (title "${patch.name}")` : ""}${branch ? ` (targets "${branch}")` : ""}`
-      : `[publish] failed to update release ${tag} (${patchRes.status})`,
+      ? `[publish] release v${pkg.version} published${branch ? ` (targets "${branch}")` : ""}`
+      : `[publish] failed to publish release ${tag} (${patchRes.status})`,
   );
 
   if (!branch) return;
@@ -239,6 +241,10 @@ if (!prerelease) {
 
 const env = { ...process.env };
 if (prerelease) env.EP_PRE_RELEASE = "true";
+// the release already exists by the time electron-builder publishes, and a
+// re-run can land hours after the first attempt - without this the 2-hour
+// freshness check would make it skip the upload entirely
+env.EP_GH_IGNORE_TIME = "true";
 
 const stagingArgs = staging
   ? [
@@ -247,22 +253,34 @@ const stagingArgs = staging
       "-c.directories.output=release-beta",
     ]
   : [];
-const cli = path.join(root, "node_modules", "electron-builder", "cli.js");
-const result = spawnSync(
-  process.execPath,
-  [cli, ...stagingArgs, ...passthrough],
-  { stdio: "inherit", env, cwd: root },
-);
+// prereleases are cut from the Staging branch; stable ships stay wherever the
+// repo's default branch points
+const targetBranch = prerelease ? PRERELEASE_BRANCH : null;
 
-// title + change notes for every publish, plus the branch retarget that only
-// prereleases need. A fixup hiccup shouldn't fail the build, so the exit code
-// stays electron-builder's.
+const cli = path.join(root, "node_modules", "electron-builder", "cli.js");
+
 (async () => {
+  // the release has to exist before electron-builder runs, or its two
+  // publishers race to create it and one dies on a 422
+  try {
+    await createDraftRelease(targetBranch);
+  } catch (e) {
+    console.warn(`[publish] draft release failed: ${e.message}`);
+  }
+
+  const result = spawnSync(
+    process.execPath,
+    [cli, ...stagingArgs, ...passthrough],
+    { stdio: "inherit", env, cwd: root },
+  );
+
+  // publish the draft (title + change notes + branch retarget). A fixup
+  // hiccup shouldn't fail the build, so the exit code stays electron-builder's.
   if (result.status === 0) {
     try {
-      await finalizeRelease(prerelease ? PRERELEASE_BRANCH : null);
+      await publishRelease(targetBranch);
     } catch (e) {
-      console.warn(`[publish] release fixup failed: ${e.message}`);
+      console.warn(`[publish] release publish failed: ${e.message}`);
     }
   }
   process.exit(result.status ?? 1);

@@ -208,9 +208,126 @@ const USER_DATA_NAME = "Conclave";
 const USER_DATA_DIR = path.join(app.getPath("appData"), USER_DATA_NAME);
 if (!SHOWCASE) {
   app.setPath("userData", USER_DATA_DIR);
-  // setPath only repoints Electron; it doesn't create the folder, and the
-  // module-scope saveSettings() below writes into it straight away - on a
-  // clean install that directory doesn't exist yet.
+}
+
+// ---------------------------------------------------------------------------
+// Channels: the same codebase launches as three different apps depending on
+// how it's started. `npm start` (dev, unpackaged) is "internal"; packaged
+// builds carry their channel in package.json via electron-builder's
+// extraMetadata (overridable per script - see build:beta -> staging). Each
+// channel gets its own icon and display name (titlebar/taskbar), but all of
+// them share one userData folder, so profiles, settings and logins carry
+// over whenever a build switches channels.
+// ---------------------------------------------------------------------------
+type Channel = "internal" | "staging" | "production";
+
+const CHANNELS: Record<Channel, { name: string; icon: string }> = {
+  internal: {
+    name: "Conclave (Internal)",
+    icon: "public/favicon-internal.ico",
+  },
+  staging: {
+    name: "Conclave (Beta)",
+    icon: "public/favicon-staging.ico",
+  },
+  production: {
+    name: "Conclave",
+    icon: "public/favicon-production.ico",
+  },
+};
+
+function detectChannel(): Channel {
+  if (SHOWCASE) return "production";
+  if (!app.isPackaged) return "internal";
+  try {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(app.getAppPath(), "package.json"), "utf8"),
+    ) as { channel?: string };
+    if (pkg.channel === "staging" || pkg.channel === "production") {
+      return pkg.channel;
+    }
+  } catch {
+    /* unreadable package.json - fall through to production */
+  }
+  return "production";
+}
+
+const CHANNEL = detectChannel();
+const CHANNEL_INFO = CHANNELS[CHANNEL];
+
+// The app was renamed from "Multi Claude Desktop", and every channel now
+// shares one userData folder - so the first launch has to carry the old
+// per-channel folders over, or settings, profiles and provider logins would
+// vanish. Old folders are never deleted; they just stop being used.
+// the shipped Multi Claude builds had no top-level productName, so Electron
+// named their data folder after the package name
+const OLD_PACKAGE_NAME = "multi-claude-desktop";
+
+const OLD_CHANNEL_NAMES: Record<Channel, string> = {
+  internal: "Multi Claude Desktop (Internal)",
+  staging: "Multi Claude Desktop (Beta)",
+  production: "Multi Claude Desktop",
+};
+
+// copy-if-missing, recursively - merges a folder into an existing one
+// without ever clobbering files the target already has
+function mergeMissingInto(dest: string, src: string): void {
+  for (const entry of fs.readdirSync(src)) {
+    const d = path.join(dest, entry);
+    const s = path.join(src, entry);
+    if (!fs.existsSync(d)) fs.cpSync(s, d, { recursive: true });
+    else if (fs.statSync(d).isDirectory()) mergeMissingInto(d, s);
+  }
+}
+
+function migrateUserData(): void {
+  const appData = app.getPath("appData");
+  const newDir = path.join(appData, USER_DATA_NAME);
+  // every pre-share folder this install might have come from: the current
+  // channel's multi-claude dir first (it wins the wholesale rename when the
+  // target is still empty), then the other channels', then the per-channel
+  // Conclave dirs left by builds that ran before the data folders merged
+  const channels = Object.keys(OLD_CHANNEL_NAMES) as Channel[];
+  const sources = [
+    path.join(appData, OLD_PACKAGE_NAME),
+    ...[CHANNEL, ...channels.filter((c) => c !== CHANNEL)].map((c) =>
+      path.join(appData, OLD_CHANNEL_NAMES[c]),
+    ),
+    path.join(appData, "Conclave (Beta)"),
+    path.join(appData, "Conclave (Internal)"),
+  ].filter(
+    (d, i, all) => all.indexOf(d) === i && d !== newDir && fs.existsSync(d),
+  );
+  if (!sources.length) return;
+  try {
+    const targetHasData =
+      fs.existsSync(newDir) && fs.readdirSync(newDir).length > 0;
+    if (!targetHasData) {
+      fs.renameSync(sources[0], newDir);
+      console.log(`[userData] migrated "${sources[0]}" -> "${newDir}"`);
+      sources.shift();
+    }
+    // anything left only fills gaps - what's already in the target wins,
+    // including inside shared subfolders like the webview partitions
+    for (const src of sources) {
+      for (const entry of fs.readdirSync(src)) {
+        const dest = path.join(newDir, entry);
+        if (!fs.existsSync(dest)) {
+          fs.cpSync(path.join(src, entry), dest, { recursive: true });
+          console.log(`[userData] merged "${entry}" from "${src}"`);
+        } else if (fs.statSync(dest).isDirectory()) {
+          mergeMissingInto(dest, path.join(src, entry));
+        }
+      }
+    }
+  } catch (e) {
+    console.warn(`[userData] migration failed: ${(e as Error).message}`);
+  }
+}
+
+// must run before profiles.json / settings.json are read or written below
+if (!SHOWCASE) {
+  migrateUserData();
   fs.mkdirSync(USER_DATA_DIR, { recursive: true });
 }
 
@@ -559,116 +676,6 @@ async function importProfiles(password: string): Promise<TransferResult> {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Channels: the same codebase launches as three different apps depending on
-// how it's started. `npm start` (dev, unpackaged) is "internal"; packaged
-// builds carry their channel in package.json via electron-builder's
-// extraMetadata (overridable per script - see build:beta -> staging). Each
-// channel gets its own icon and display name (titlebar/taskbar), but all of
-// them share one userData folder, so profiles, settings and logins carry
-// over whenever a build switches channels.
-// ---------------------------------------------------------------------------
-type Channel = "internal" | "staging" | "production";
-
-const CHANNELS: Record<Channel, { name: string; icon: string }> = {
-  internal: {
-    name: "Conclave (Internal)",
-    icon: "public/favicon-internal.ico",
-  },
-  staging: {
-    name: "Conclave (Beta)",
-    icon: "public/favicon-staging.ico",
-  },
-  production: {
-    name: "Conclave",
-    icon: "public/favicon-production.ico",
-  },
-};
-
-function detectChannel(): Channel {
-  if (SHOWCASE) return "production";
-  if (!app.isPackaged) return "internal";
-  try {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.join(app.getAppPath(), "package.json"), "utf8"),
-    ) as { channel?: string };
-    if (pkg.channel === "staging" || pkg.channel === "production") {
-      return pkg.channel;
-    }
-  } catch {
-    /* unreadable package.json - fall through to production */
-  }
-  return "production";
-}
-
-const CHANNEL = detectChannel();
-const CHANNEL_INFO = CHANNELS[CHANNEL];
-
-// The app was renamed from "Multi Claude Desktop", and every channel now
-// shares one userData folder - so the first launch has to carry the old
-// per-channel folders over, or settings, profiles and provider logins would
-// vanish. Old folders are never deleted; they just stop being used.
-const OLD_CHANNEL_NAMES: Record<Channel, string> = {
-  internal: "Multi Claude Desktop (Internal)",
-  staging: "Multi Claude Desktop (Beta)",
-  production: "Multi Claude Desktop",
-};
-
-// copy-if-missing, recursively - merges a folder into an existing one
-// without ever clobbering files the target already has
-function mergeMissingInto(dest: string, src: string): void {
-  for (const entry of fs.readdirSync(src)) {
-    const d = path.join(dest, entry);
-    const s = path.join(src, entry);
-    if (!fs.existsSync(d)) fs.cpSync(s, d, { recursive: true });
-    else if (fs.statSync(d).isDirectory()) mergeMissingInto(d, s);
-  }
-}
-
-function migrateUserData(): void {
-  const appData = app.getPath("appData");
-  const newDir = path.join(appData, USER_DATA_NAME);
-  // every pre-share folder this install might have come from: the current
-  // channel's multi-claude dir first (it wins the wholesale rename when the
-  // target is still empty), then the other channels', then the per-channel
-  // Conclave dirs left by builds that ran before the data folders merged
-  const channels = Object.keys(OLD_CHANNEL_NAMES) as Channel[];
-  const sources = [
-    ...[CHANNEL, ...channels.filter((c) => c !== CHANNEL)].map((c) =>
-      path.join(appData, OLD_CHANNEL_NAMES[c]),
-    ),
-    path.join(appData, "Conclave (Beta)"),
-    path.join(appData, "Conclave (Internal)"),
-  ].filter(
-    (d, i, all) => all.indexOf(d) === i && d !== newDir && fs.existsSync(d),
-  );
-  if (!sources.length) return;
-  try {
-    const targetHasData =
-      fs.existsSync(newDir) && fs.readdirSync(newDir).length > 0;
-    if (!targetHasData) {
-      fs.renameSync(sources[0], newDir);
-      console.log(`[userData] migrated "${sources[0]}" -> "${newDir}"`);
-      sources.shift();
-    }
-    // anything left only fills gaps - what's already in the target wins,
-    // including inside shared subfolders like the webview partitions
-    for (const src of sources) {
-      for (const entry of fs.readdirSync(src)) {
-        const dest = path.join(newDir, entry);
-        if (!fs.existsSync(dest)) {
-          fs.cpSync(path.join(src, entry), dest, { recursive: true });
-          console.log(`[userData] merged "${entry}" from "${src}"`);
-        } else if (fs.statSync(dest).isDirectory()) {
-          mergeMissingInto(dest, path.join(src, entry));
-        }
-      }
-    }
-  } catch (e) {
-    console.warn(`[userData] migration failed: ${(e as Error).message}`);
-  }
-}
-
 // resolves the per-channel icon, falling back to the committed generic icon
 // when the channel's own icon is absent - the internal channel's icon is
 // gitignored as local tooling, so a fresh clone won't have it and would
@@ -687,10 +694,6 @@ function channelIconPath(): string {
 let mainWindow: BrowserWindow;
 
 app.whenReady().then(() => {
-  // carry over the pre-rename/pre-share userData folders before anything
-  // writes to the shared one
-  migrateUserData();
-
   // channel name before the first window: drives the userData dir and the
   // taskbar/app name for this channel
   app.setName(CHANNEL_INFO.name);

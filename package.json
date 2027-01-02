@@ -6,7 +6,7 @@
   },
   "description": "Desktop client for Claude, ChatGPT, Gemini and more",
   "desktopName": "com.maxumi.conclave",
-  "version": "1.2.0-beta.2",
+  "version": "1.2.0-beta.3",
   "homepage": "https://github.com/Maxumi-IX/Conclave",
   "main": "dist/main/main.js",
   "scripts": {
@@ -75,6 +75,7 @@
       "syncDesktopName": true
     },
     "nsis": {
+      "include": "build/installer.nsh",
       "oneClick": true,
       "perMachine": false,
       "allowElevation": true,
@@ -85,6 +86,10 @@
       "uninstallerIcon": "public/icon.ico"
     },
     "pacman": {
+      "fpm": [
+        "--replaces=multi-claude-desktop",
+        "--conflicts=multi-claude-desktop"
+      ],
       "depends": [
         "gtk3",
         "libnotify",
@@ -95,6 +100,10 @@
       ]
     },
     "deb": {
+      "fpm": [
+        "--replaces=multi-claude-desktop",
+        "--conflicts=multi-claude-desktop"
+      ],
       "depends": [
         "libgtk-3-0",
         "libnotify4",
