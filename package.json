@@ -1,39 +1,62 @@
 {
-  "name": "multi-claude-desktop",
+  "name": "conclave-desktop",
   "author": {
     "name": "Maxumi",
     "email": "121119545+Maxumi-IX@users.noreply.github.com"
   },
-  "description": "Desktop client for Claude AI",
-  "version": "1.0.3",
-  "homepage": "https://github.com/Maxumi-IX/multi-claude",
+  "description": "Desktop client for Claude, ChatGPT, Gemini and more",
+  "desktopName": "com.maxumi.conclave",
+  "version": "1.2.0-beta.1",
+  "homepage": "https://github.com/Maxumi-IX/Conclave",
   "main": "dist/main/main.js",
   "scripts": {
     "compile": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json",
     "copy-assets": "node scripts/copy-assets.js",
+    "make-icons": "node scripts/make-icons.js",
     "prepare-dist": "npm run compile && npm run copy-assets",
+    "builder": "npm run prepare-dist && electron-builder",
+    "beta-builder": "npm run builder -- -c.extraMetadata.channel=staging -c.appId=com.maxumi.conclave.beta -c.directories.output=release-beta",
     "start": "npm run prepare-dist && electron .",
-    "build": "npm run prepare-dist && electron-builder --win",
-    "build:linux": "npm run prepare-dist && electron-builder --linux AppImage",
-    "build:arch": "npm run prepare-dist && electron-builder --linux pacman",
-    "build:deb": "npm run prepare-dist && electron-builder --linux deb",
-    "release": "npm run prepare-dist && electron-builder --win --publish always",
-    "release:arch": "npm run prepare-dist && electron-builder --linux pacman --publish always"
+    "showcase": "npm run prepare-dist && electron . --showcase",
+    "build:win": "npm run builder -- --win",
+    "build:linux": "npm run builder -- --linux AppImage pacman deb",
+    "build:arch": "npm run builder -- --linux pacman",
+    "build:deb": "npm run builder -- --linux deb",
+    "build:appimage": "npm run builder -- --linux AppImage",
+    "beta:win": "npm run beta-builder -- --win",
+    "beta:linux": "npm run beta-builder -- --linux AppImage pacman deb",
+    "beta:arch": "npm run beta-builder -- --linux pacman",
+    "beta:deb": "npm run beta-builder -- --linux deb",
+    "beta:appimage": "npm run beta-builder -- --linux AppImage",
+    "release": "npm run release:win",
+    "release:win": "npm run prepare-dist && node scripts/publish.js --win --publish always",
+    "release:linux": "npm run prepare-dist && node scripts/publish.js --linux AppImage pacman deb --publish always",
+    "prerelease:win": "npm run prepare-dist && node scripts/publish.js --prerelease --staging --win --publish always",
+    "prerelease:linux": "npm run prepare-dist && node scripts/publish.js --prerelease --staging --linux AppImage pacman deb --publish always",
+    "prerelease:bump": "node scripts/bump-beta.js"
   },
   "build": {
-    "appId": "com.maxumi.multiclaude",
-    "productName": "Multi Claude Desktop",
+    "appId": "com.maxumi.conclave",
+    "productName": "Conclave",
+    "extraMetadata": {
+      "channel": "production"
+    },
     "artifactName": "${name}-${version}-setup.${ext}",
     "directories": {
       "output": "release"
     },
-    "files": ["dist/**/*", "public/**/*", "package.json"],
+    "files": [
+      "dist/**/*",
+      "public/**/*",
+      "package.json"
+    ],
     "publish": [
       {
         "provider": "github",
         "owner": "Maxumi-IX",
-        "repo": "multi-claude",
-        "releaseType": "release"
+        "repo": "Conclave",
+        "releaseType": "release",
+        "vPrefixedTagName": false
       }
     ],
     "win": {
@@ -41,10 +64,15 @@
       "icon": "public/icon.ico"
     },
     "linux": {
-      "target": ["pacman", "deb", "AppImage"],
+      "target": [
+        "pacman",
+        "deb",
+        "AppImage"
+      ],
       "icon": "public/icons",
       "category": "Network",
-      "maintainer": "Maxumi <121119545+Maxumi-IX@users.noreply.github.com>"
+      "maintainer": "Maxumi <121119545+Maxumi-IX@users.noreply.github.com>",
+      "syncDesktopName": true
     },
     "nsis": {
       "oneClick": true,
@@ -57,19 +85,39 @@
       "uninstallerIcon": "public/icon.ico"
     },
     "pacman": {
-      "depends": ["gtk3", "libnotify", "nss", "libxss", "libxtst", "at-spi2-core"]
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libxss",
+        "libxtst",
+        "at-spi2-core"
+      ]
     },
     "deb": {
-      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "libatspi2.0-0"]
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "libatspi2.0-0"
+      ]
     }
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "electron-winstaller": "^5.4.4"
   },
   "devDependencies": {
+    "@types/node": "^22.10.5",
     "electron": "43.4.1",
     "electron-builder": "26.15.3",
-    "typescript": "^5.7.3",
-    "@types/node": "^22.10.5"
+    "sharp": "^0.35.6",
+    "typescript": "^5.7.3"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true,
+    "electron-winstaller@5.4.4": true
   }
 }

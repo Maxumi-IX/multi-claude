@@ -1,14 +1,58 @@
 /* =============================
           DESIGN TOKENS
    ============================== */
+/* dark is the default palette. The renderer sets data-theme="light" on <html>
+   when the user picks light (or the OS prefers light while "system" is
+   selected), and the block below swaps every token for the light palette. */
 :root {
-  --accent: #da7756;
-  --accent-dim: #b3603f;
+  --accent: #a5b4fc;
+  --accent-dim: #818cf8;
+  --accent-ink: #2f3241;
   --surface-0: #1a1a1c;
   --surface-1: #222224;
   --surface-2: #2a2a2d;
   --border-subtle: #35353a;
   --text-dim: #9a9aa2;
+  --bg: #2f2f2f;
+  --text: #ffffff;
+  --text-body: #cfcfd4;
+  --rail-bg: #1e1e1e;
+  --border-strong: #333333;
+  --hover: #444444;
+  --hover-soft: #333333;
+  --hover-strong: #555555;
+  --popup-bg: #252526;
+  --popup-border: #3e3e42;
+  --input-bg: #2a2a2a;
+  --input-border: #55555a;
+  --active-item-bg: #2f2f35;
+  --border-hover: #4a4a50;
+  --scrollbar-thumb-hover: #5c5c66;
+  --overlay: rgba(0, 0, 0, 0.7);
+}
+
+:root[data-theme="light"] {
+  --surface-0: #ffffff;
+  --surface-1: #f2f2f5;
+  --surface-2: #e7e7ec;
+  --border-subtle: #d8d8df;
+  --text-dim: #6f6f7a;
+  --bg: #e9e9ee;
+  --text: #1c1c1f;
+  --text-body: #3c3c42;
+  --rail-bg: #e4e4e9;
+  --border-strong: #cfcfd7;
+  --hover: #d7d7de;
+  --hover-soft: #e0e0e6;
+  --hover-strong: #c8c8d1;
+  --popup-bg: #ffffff;
+  --popup-border: #d4d4db;
+  --input-bg: #ffffff;
+  --input-border: #b8b8c2;
+  --active-item-bg: #e1e1e8;
+  --border-hover: #b2b2bc;
+  --scrollbar-thumb-hover: #9a9aa6;
+  --overlay: rgba(0, 0, 0, 0.35);
 }
 
 /* =============================
@@ -17,8 +61,8 @@
 body {
   margin: 0;
   font-family: system-ui;
-  background: #2f2f2f;
-  color: white;
+  background: var(--bg);
+  color: var(--text);
   overflow: hidden;
 }
 
@@ -32,60 +76,54 @@ body {
 }
 
 /* =============================
-        TITLEBAR / TOOLBAR
-   ============================== */
-#titlebar {
-  height: 45px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #1e1e1e;
-  padding-left: 15px;
-  border-bottom: 1px solid #333;
+             TOOLTIP
+ ============================== */
+/* one shared element (#app-tooltip, see tooltip.ts) for every [data-tip]
+   anchor. It is a manual popover, so it lives in the top layer and always
+   paints above modals and z-indexed UI. */
+:root {
+  --tooltip-bg: #0b0b0b;
+  --tooltip-fg: #fff;
+  --tooltip-kbd: #ffffff91;
 }
-.drag-region {
-  -webkit-app-region: drag;
-  flex-grow: 1;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+
+.tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 3px 8px;
+  max-width: 240px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font: 400 13px/18px system-ui, sans-serif;
+  text-wrap: balance;
+  pointer-events: none;
+  box-shadow: 0 1px 2px #0b0b0b0f, 0 2px 8px #0b0b0b14;
 }
-.titlebar-icon {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  object-fit: cover;
+.tooltip::backdrop {
+  display: none;
 }
-.no-drag {
-  -webkit-app-region: no-drag;
+.tooltip > kbd {
+  margin-inline-start: 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--tooltip-kbd);
 }
-.controls-container {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 100%;
+/* dark is the default palette here: a hairline border keeps the near-black
+   tooltip from vanishing against dark surfaces */
+:root:not([data-theme="light"]) .tooltip {
+  border: 1px solid rgb(255 255 255 / 0.12);
 }
 
 /* =============================
-          WINDOW CONTROLS
+             MISC
    ============================== */
-.window-controls {
-  display: flex;
-  height: 100%;
-}
-.window-controls button {
-  border-radius: 0;
-  height: 100%;
-  width: 45px;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.1s ease;
-}
-.close-hover:hover {
-  background: #e81123 !important;
+/* the window frame is native now, so -webkit-app-region is a no-op; this is
+   kept only because the modals still carry the class */
+.no-drag {
+  -webkit-app-region: no-drag;
 }
 
 /* =============================
@@ -94,7 +132,7 @@ body {
 button {
   background: transparent;
   border: none;
-  color: white;
+  color: var(--text);
   cursor: pointer;
   padding: 6px 12px;
   border-radius: 4px;
@@ -104,20 +142,20 @@ button {
   line-height: 1;
 }
 button:hover {
-  background: #444;
+  background: var(--hover);
 }
 
 .icon-btn {
   background: transparent;
-  color: #aaa;
+  color: var(--text-dim);
   border: none;
   font-size: 16px;
   padding: 4px 8px;
   cursor: pointer;
 }
 .icon-btn:hover {
-  color: white;
-  background: #333;
+  color: var(--text);
+  background: var(--hover-soft);
 }
 
 .primary-btn,
@@ -135,56 +173,27 @@ button:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--text);
 }
 .primary-btn {
   background: var(--accent-dim);
-  color: #fff5f0;
+  color: var(--accent-ink);
 }
 .primary-btn:hover {
   background: var(--accent);
-  color: #2a1208;
+  color: var(--accent-ink);
 }
 .secondary-btn {
-  background: #444;
+  background: var(--hover);
 }
 .secondary-btn:hover {
-  background: #555;
+  background: var(--hover-strong);
 }
 .danger-btn {
   background: #e74c3c;
 }
 .danger-btn:hover {
   background: #c0392b;
-}
-
-.profile-actions {
-  display: flex;
-  gap: 5px;
-}
-.edit-btn {
-  background: #f39c12;
-  color: white;
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  margin: 0;
-  border: none;
-}
-.edit-btn:hover {
-  background: #d68910;
-}
-.delete-btn {
-  background: #ff4757;
-  color: white;
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  margin: 0;
-  border: none;
-}
-.delete-btn:hover {
-  background: #ff6b81;
 }
 
 /* =============================
@@ -224,8 +233,8 @@ button:hover {
   position: absolute;
   top: 42px;
   right: 5px;
-  background: #252526;
-  border: 1px solid #3e3e42;
+  background: var(--popup-bg);
+  border: 1px solid var(--popup-border);
   border-radius: 8px;
   width: 180px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -245,7 +254,7 @@ button:hover {
 .popup-item {
   padding: 10px 12px;
   cursor: pointer;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--border-strong);
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -255,16 +264,16 @@ button:hover {
   border-bottom: none;
 }
 .popup-item:hover {
-  background: #37373d;
+  background: var(--hover-soft);
 }
 
 .modal {
   position: fixed;
-  top: 45px;
+  top: 0;
   left: 0;
   width: 100vw;
-  height: calc(100vh - 45px);
-  background: rgba(0, 0, 0, 0.7);
+  height: 100vh;
+  background: var(--overlay);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -300,35 +309,99 @@ button:hover {
   font-weight: 600;
   letter-spacing: 0.2px;
 }
+
 /* =============================
           Settings Modal
-   ============================== */
-.settings-modal-content {
-  width: 480px;
-  padding: 18px 18px 22px;
+    ============================== */
+/* The settings modal carries its own design tokens (the cyan-on-charcoal
+   system from the redesign mockup). The mockup specifies one fixed dark palette,
+   so the modal keeps it in both app themes - like a focused dialog over the
+   rest of the (theme-aware) app. The password modal (see "Password Modal"
+   section below) reuses the same tokens, hence the shared selector. */
+.settings-modal-content,
+.pw-modal-content {
+  --sm-bg: #1c1c1b;
+  --sm-sidebar: #161615;
+  --sm-card: #222220;
+  --sm-card-hover: #272725;
+  --sm-border: #2f2f2e;
+  --sm-border-soft: #2d2d2b;
+  --sm-border-faint: #282826;
+  --sm-accent: #a5b4fc;
+  --sm-accent-hover: #818cf8;
+  --sm-accent-soft: rgba(165, 180, 252, 0.14);
+  --sm-accent-text: #c7d2fe;
+  --sm-accent-ink: #2f3241;
+  --sm-text: #ececea;
+  --sm-text-2: #9b9b96;
+  --sm-text-3: #6f6f6a;
+  --sm-input-bg: #161615;
+  --sm-input-border: #323230;
+  --sm-seg-bg: #141413;
+  --sm-pill-bg: #252523;
+  --sm-pill-border: #323230;
+  --sm-ghost-hover: rgba(255, 255, 255, 0.06);
 }
-.settings-body {
+
+.settings-modal-content {
+  width: min(780px, 94vw);
+  max-width: 780px;
+  height: 520px;
+  max-height: 88vh;
+  padding: 0;
+  border-radius: 16px;
+  background: var(--sm-bg);
+  border: 1px solid var(--sm-border);
   display: flex;
-  gap: 18px;
-  min-height: 300px;
+  flex-direction: row;
+  overflow: hidden;
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  color: var(--sm-text);
+}
+
+/* --- left sidebar --- */
+.settings-sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sm-sidebar);
+  border-right: 1px solid #2a2a28;
+}
+.settings-sidebar-header {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  flex-shrink: 0;
+}
+.settings-sidebar-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--sm-text);
 }
 .settings-tabs {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: 122px;
-  flex-shrink: 0;
-  border-right: 1px solid var(--border-subtle);
-  padding-right: 14px;
+  padding: 0 12px;
+  flex: 1;
+  width: auto;
+  border-right: none;
 }
 .tab-btn {
   justify-content: flex-start;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 6px;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-dim);
+  color: var(--sm-text-2);
   background: transparent;
   text-align: left;
   transition:
@@ -336,68 +409,131 @@ button:hover {
     color 0.15s ease;
 }
 .tab-btn:hover {
-  background: var(--surface-2);
-  color: white;
+  background: var(--sm-ghost-hover);
+  color: var(--sm-text);
 }
 .tab-btn.active {
-  background: rgba(218, 119, 86, 0.15);
-  color: var(--accent);
+  background: var(--sm-accent-soft);
+  color: var(--sm-accent-text);
 }
 .tab-icon {
-  font-size: 13px;
-  width: 14px;
-  text-align: center;
+  flex-shrink: 0;
+  width: 16px;
+  display: flex;
+}
+.tab-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.settings-sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-top: 1px solid var(--sm-card);
   flex-shrink: 0;
 }
-.settings-panels {
-  flex-grow: 1;
+.settings-footer-label {
+  font-size: 11px;
+  color: var(--sm-text-3);
+}
+/* --- right pane: unified header + scrollable body --- */
+.settings-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--sm-bg);
+}
+.settings-header {
+  height: 56px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--sm-border-faint);
+  flex-shrink: 0;
+}
+.settings-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
+.settings-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sm-text);
+}
+.settings-count-pill {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sm-text-2);
+  background: var(--sm-pill-bg);
+  border: 1px solid var(--sm-pill-border);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.settings-count-pill.off {
+  display: none;
+}
+.settings-close-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  color: #8a8a85;
+  background: transparent;
+  flex-shrink: 0;
+}
+.settings-close-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.settings-close-btn:hover {
+  color: var(--sm-text);
+  background: var(--sm-ghost-hover);
+}
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+/* custom sleek scrollbar: 6px, transparent track, rounded translucent thumb */
+.sleek-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sleek-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sleek-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+.sleek-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.sleek-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+/* --- tab panels --- */
 .tab-panel {
   display: none;
 }
 .tab-panel.active {
-  display: block;
-  animation: panel-in 0.2s ease both;
-}
-/* =============================
-            Profiles
-   ============================== */
-.profile-subtabs {
   display: flex;
-  gap: 4px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.subtab-btn {
-  padding: 8px 4px 10px;
-  border-radius: 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-dim);
-  background: transparent;
-  border-bottom: 2px solid transparent;
-  margin-right: 14px;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease;
-}
-.subtab-btn:hover {
-  color: white;
-  background: transparent;
-}
-.subtab-btn.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-.subtab-panel {
-  display: none;
-}
-.subtab-panel.active {
-  display: block;
+  flex-direction: column;
+  flex: 1;
   animation: panel-in 0.2s ease both;
 }
-
 @keyframes panel-in {
   from {
     opacity: 0;
@@ -408,26 +544,278 @@ button:hover {
     transform: translateY(0);
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .tab-panel.active,
   .subtab-panel.active {
     animation: none;
   }
 }
+
+/* small shared bits used across panels */
+.settings-eyebrow {
+  margin: 0 0 6px 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7f7f7a;
+}
+.settings-desc {
+  margin: 0 0 20px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sm-text-2);
+}
+
+/* --- profiles: segmented sub-tab control --- */
+.profile-subtabs {
+  margin-bottom: 20px;
+  border-bottom: none;
+}
+.segmented-control {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--sm-seg-bg);
+  border: 1px solid #2a2a28;
+}
+.subtab-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8f8f8a;
+  background: transparent;
+  border-bottom: none;
+  margin-right: 0;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+.subtab-btn:hover {
+  color: var(--sm-text);
+  background: transparent;
+}
+.subtab-btn.active {
+  background: var(--sm-pill-bg);
+  color: var(--sm-text);
+  border-bottom-color: transparent;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.subtab-panel {
+  display: none;
+}
+.subtab-panel.active {
+  display: block;
+  animation: panel-in 0.2s ease both;
+}
+
+/* --- profiles: list cards --- */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  max-height: none;
+  overflow: visible;
+}
+.settings-profile-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--sm-card);
+  border: 1px solid var(--sm-border-soft);
+  border-radius: 12px;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.settings-profile-card:hover {
+  border-color: var(--sm-border-soft);
+  background: var(--sm-card-hover);
+}
+.settings-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.settings-profile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.settings-profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.settings-profile-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sm-text);
+}
+.profile-active-pill {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--sm-accent-text);
+  background: var(--sm-accent-soft);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.settings-profile-email {
+  font-size: 11.5px;
+  color: #7f7f7a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* subtle neutral ghost icon buttons (pencil / trash) */
+.profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.ghost-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  color: #858580;
+  background: transparent;
+}
+.ghost-icon-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.ghost-icon-btn:hover {
+  color: var(--sm-text);
+  background: rgba(255, 255, 255, 0.07);
+}
+.ghost-icon-btn.danger:hover {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.1);
+}
+/* inline "Delete? / Cancel" confirmation inside the row */
+.inline-confirm-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.inline-confirm-btn.confirm {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+.inline-confirm-btn.confirm:hover {
+  background: rgba(239, 68, 68, 0.3);
+}
+.inline-confirm-btn.cancel {
+  color: var(--sm-text-2);
+  background: transparent;
+}
+.inline-confirm-btn.cancel:hover {
+  color: var(--sm-text);
+  background: var(--sm-ghost-hover);
+}
+
 /* =============================
         Add/Edit Profile
-   ============================== */
+    ============================== */
+.profile-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.profile-form-head .settings-eyebrow {
+  margin: 0;
+}
+.back-to-list {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--sm-text-2);
+  background: transparent;
+}
+.back-to-list svg {
+  width: 12px;
+  height: 12px;
+}
+.back-to-list:hover {
+  color: var(--sm-text);
+  background: var(--sm-ghost-hover);
+}
+/* the shared .hidden rule only fades; the back link should collapse too */
+.back-to-list.hidden {
+  display: none;
+}
+/* horizontal flex card: avatar picker left, inputs stacked right */
+.profile-form-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--sm-card);
+  border: 1px solid var(--sm-border-soft);
+}
+.profile-form-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .field-label {
   display: block;
   font-size: 12px;
-  color: var(--text-dim);
+  font-weight: 500;
+  color: #d4d4d0;
   margin-bottom: 6px;
 }
+.field-label-optional {
+  color: var(--sm-text-3);
+  font-weight: 400;
+}
+.field-help {
+  margin: 6px 0 0 0;
+  font-size: 11px;
+  color: #7a7a75;
+}
+/* inputs inside the settings modal use the modal's own palette */
+.settings-modal-content .styled-input {
+  height: 36px;
+  background: var(--sm-input-bg);
+  border: 1px solid var(--sm-input-border);
+  border-radius: 8px;
+  color: var(--sm-text);
+  font-size: 13px;
+}
+.settings-modal-content .styled-input::placeholder {
+  color: #5e5e59;
+}
+.settings-modal-content .styled-input:focus {
+  border-color: var(--sm-accent);
+}
+
+/* avatar picker (72x72 circle, left side of the form card) */
 .avatar-picker {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 18px;
+  flex-shrink: 0;
+  margin: 4px 0 0 0;
 }
 .avatar-picker-circle {
   position: relative;
@@ -443,8 +831,12 @@ button:hover {
   font-weight: 700;
   color: rgba(0, 0, 0, 0.7);
   cursor: pointer;
-  border: 2px solid var(--border-subtle);
+  border: 1px dashed #444440;
   overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+.avatar-picker-circle:hover {
+  border-color: var(--sm-accent);
 }
 #avatar-picker-initial {
   display: flex;
@@ -454,7 +846,6 @@ button:hover {
   height: 100%;
   line-height: 1;
 }
-
 .plus-icon {
   display: none;
   position: absolute;
@@ -470,7 +861,7 @@ button:hover {
   position: absolute;
   top: 50%;
   left: 50%;
-  background: var(--text-dim);
+  background: var(--sm-text-3);
   border-radius: 1px;
 }
 .plus-icon::before {
@@ -482,6 +873,10 @@ button:hover {
   width: 2px;
   height: 100%;
   transform: translate(-50%, -50%);
+}
+.avatar-picker-circle.is-placeholder {
+  border-style: dashed;
+  background: #1a1a19;
 }
 .avatar-picker-circle.is-placeholder #avatar-picker-initial {
   display: none;
@@ -505,122 +900,524 @@ button:hover {
 .avatar-picker-circle:hover .avatar-picker-overlay {
   opacity: 1;
 }
+
+/* footer action bar under the form */
 .edit-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--sm-border-faint);
+}
+.ghost-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #a3a39e;
+  background: transparent;
+  gap: 6px;
+}
+.ghost-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.ghost-btn:hover {
+  color: var(--sm-text);
+  background: rgba(255, 255, 255, 0.05);
+}
+/* cyan primary button, scoped to the settings modal */
+.settings-modal-content .primary-btn {
+  background: var(--sm-accent);
+  color: var(--sm-accent-ink);
+  border-radius: 8px;
+  font-size: 12px;
+  height: 34px;
+  padding: 0 16px;
+}
+.settings-modal-content .primary-btn:hover {
+  background: var(--sm-accent-hover);
+  color: var(--sm-accent-ink);
+}
+.settings-modal-content .secondary-btn {
+  background: #2d2d2b;
+  border: 1px solid #3a3a37;
+  color: var(--sm-text);
+  border-radius: 8px;
+  font-size: 12px;
+  height: 34px;
+  padding: 0 14px;
+  gap: 6px;
+}
+.settings-modal-content .secondary-btn:hover {
+  background: #383835;
+}
+.settings-modal-content .secondary-btn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--sm-text-2);
+}
+
+/* =============================
+          Password Modal
+   ============================== */
+/* export / import password dialog (see #password-modal in index.html).
+   Shares the settings modal's --sm-* tokens via the selector above. */
+.pw-modal-content {
+  width: 390px;
+  max-width: 94vw;
+  padding: 0;
+  border-radius: 16px;
+  background: var(--sm-bg);
+  border: 1px solid var(--sm-border);
+  color: var(--sm-text);
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+/* inside this dialog, .hidden should collapse the element, not just fade it
+   (the shared .hidden rule keeps layout space for the modal backdrop) */
+.pw-modal-content .hidden {
+  display: none;
+}
+
+/* --- header: lock badge + title/subtitle, close button top-right --- */
+.pw-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 4px;
+}
+.pw-header-text {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.pw-badge {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sm-accent-soft);
+  border: 1px solid rgba(165, 180, 252, 0.2);
+  color: var(--sm-accent-text);
+}
+.pw-badge svg {
+  width: 18px;
+  height: 18px;
+}
+.pw-header-copy {
+  min-width: 0;
+}
+.pw-header-copy h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--sm-text);
+}
+.pw-header-copy p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--sm-text-2);
+}
+
+/* --- body: labeled inputs, strength meter, inline error --- */
+.pw-body {
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pw-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pw-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sm-text-2);
+}
+.pw-input-wrap {
+  position: relative;
+}
+.pw-input {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 38px 0 12px;
+  background: var(--sm-input-bg);
+  border: 1px solid var(--sm-input-border);
+  border-radius: 8px;
+  color: var(--sm-text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+.pw-input::placeholder {
+  color: #5e5e59;
+}
+.pw-input:focus {
+  border-color: var(--sm-accent);
+}
+/* show/hide toggle sitting inside the right edge of the input */
+.pw-eye-btn {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sm-text-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+.pw-eye-btn:hover {
+  color: var(--sm-text-2);
+  background: var(--sm-ghost-hover);
+}
+.pw-eye-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.pw-eye-btn .pw-icon-off {
+  display: none;
+}
+.pw-eye-btn.revealed .pw-icon-on {
+  display: none;
+}
+.pw-eye-btn.revealed .pw-icon-off {
+  display: block;
+}
+
+/* compact 4-segment strength meter (export only) */
+.pw-strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.pw-strength-segments {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+.pw-seg {
+  height: 4px;
+  flex: 1;
+  border-radius: 999px;
+  background: #2d2d2b;
+  transition: background 0.15s ease;
+}
+.pw-strength-label {
+  min-width: 42px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sm-text-3);
+}
+
+/* inline validation message box */
+.pw-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* --- footer: hairline divider + right-aligned actions --- */
+.pw-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--sm-border-faint);
+}
+.pw-modal-content .primary-btn {
+  background: var(--sm-accent);
+  color: var(--sm-accent-ink);
+  border-radius: 8px;
+  font-size: 12px;
+  height: 34px;
+  padding: 0 16px;
+}
+.pw-modal-content .primary-btn:hover {
+  background: var(--sm-accent-hover);
+  color: var(--sm-accent-ink);
+}
+
+/* =============================
+              Sync
+    ============================== */
+.sync-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sync-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--sm-card);
+  border: 1px solid var(--sm-border-soft);
+}
+.sync-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #2b2b29;
+  color: #b5b5b0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sync-card-icon.accent {
+  background: var(--sm-accent-soft);
+  color: var(--sm-accent-text);
+}
+.sync-card-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.sync-card-text {
+  flex: 1;
+  min-width: 0;
+}
+.sync-card-text h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sm-text);
+}
+.sync-card-text p {
+  margin: 2px 0 0 0;
+  font-size: 12px;
+  color: #888883;
+}
+.sync-card-btn {
+  flex-shrink: 0;
+}
+.transfer-status {
+  margin: 14px 0 0 0;
+  font-size: 12px;
+  color: var(--sm-text-2);
+  min-height: 16px;
+}
+.transfer-status:empty {
+  display: none;
+}
+/* subtle security note strip */
+.security-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #181817;
+  border: 1px solid #262624;
+  font-size: 11.5px;
+  color: #858580;
+}
+.security-note svg {
+  width: 14px;
+  height: 14px;
+  color: #9a9a95;
+  flex-shrink: 0;
 }
 
 /* =============================
             About Panel
-   ============================== */
-.about-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding-top: 4px;
-}
-.app-mark {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
-  object-fit: cover;
-  margin-bottom: 12px;
-  display: block;
-}
-.about-title {
-  margin: 0 0 4px 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-.about-version {
-  margin: 0 0 12px 0;
-  font-size: 12px;
-  color: var(--text-dim);
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-}
-.about-desc {
-  margin: 0 0 20px 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #cfcfd4;
-}
-.maker-credit {
+    ============================== */
+.about-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--text-dim);
+  gap: 16px;
+  margin-bottom: 20px;
 }
-.maker-badge {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
-  object-fit: cover;
+.about-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #2f3241;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* dark halo, matches the icon (#2f3241). The glow is what
+     separates the dark logo tile from the charcoal modal; a bright frame
+     ring on top of it read as too loud, so the logo sits edge-to-edge. */
+  box-shadow: 0 0 22px #2f3241;
   flex-shrink: 0;
 }
-.maker-text strong {
-  color: white;
+.about-badge svg {
+  width: 28px;
+  height: 28px;
+  color: var(--sm-accent-ink);
 }
-
-/* =============================
-          SETTINGS LIST
-   ============================== */
-.settings-list {
-  max-height: 260px;
-  overflow-y: auto;
-  margin-bottom: 4px;
-  padding: 2px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.about-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
-.settings-profile-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 12px;
-  background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
+.about-header-text {
+  min-width: 0;
 }
-.settings-profile-card:hover {
-  border-color: #4a4a50;
-  background: var(--surface-2);
-}
-.settings-profile-identity {
+.about-title-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
+  flex-wrap: wrap;
 }
-.settings-profile-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 150px;
-  font-size: 13px;
-}
-.section-title {
-  margin: 0 0 10px 0;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--text-dim);
+.about-title {
+  margin: 0;
+  font-size: 16px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--sm-text);
 }
+.about-version-pill {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sm-accent-text);
+  background: var(--sm-accent-soft);
+  border: 1px solid rgba(165, 180, 252, 0.25);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.about-channel-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sm-accent-text);
+  background: var(--sm-accent-soft);
+  border: 1px solid rgba(165, 180, 252, 0.25);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+/* production has no badge - hide it when empty */
+.about-channel-badge:empty {
+  display: none;
+}
+.about-desc {
+  margin: 2px 0 0 0;
+  font-size: 13px;
+  color: var(--sm-text-2);
+}
+/* diagnostics card group reuses .pref-card / .pref-row from Customisation */
+.settings-card-btn {
+  flex-shrink: 0;
+}
+/* footer: divider, utility links, license hairline row */
+.about-footer {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--sm-border-faint);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.about-footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.about-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.about-license-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #232321;
+  font-size: 11px;
+  color: var(--sm-text-3);
+}
+.about-crafted strong {
+  font-weight: 500;
+  color: var(--sm-text-2);
+}
+
+/* --- subtle in-modal toast --- */
+.settings-toast {
+  position: absolute;
+  bottom: 16px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #2a2a28;
+  border: 1px solid #3c3c39;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  color: var(--sm-text);
+  z-index: 20;
+  animation: toast-in 0.2s ease-out;
+}
+.settings-toast-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sm-accent-text);
+  flex-shrink: 0;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-toast {
+    animation: none;
+  }
+}
+
 /* =============================
         Profile avatar chip 
    ============================== */
@@ -657,10 +1454,10 @@ button:hover {
   height: 36px;
   margin: 0;
   padding: 0 12px;
-  background: #2a2a2a;
-  border: 1px solid #555;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
   border-radius: 6px;
-  color: white;
+  color: var(--text);
   font-family: inherit;
   outline: none;
   box-sizing: border-box;
@@ -670,13 +1467,455 @@ button:hover {
 }
 
 /* =============================
+              LEFT RAIL
+   ============================== */
+/* the rail and the panes sit side by side, filling the window */
+#app-body {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+/* the rail carries the settings-modal redesign's fixed charcoal/cyan
+   palette (like the modal itself, it keeps it in both app themes). Three
+   zones: fixed h-12 header, scrollable middle sections, fixed utilities
+   footer. */
+#rail {
+  width: 228px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: #161615;
+  border-right: 1px solid #262624;
+  overflow: hidden;
+  transition:
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+/* collapsed = centered icons/avatars only; the sidebar toggle flips this
+   class. Labels, section headers and the workspace label fade out in sync
+   with the width transition, so nothing blinks mid-slide. 61 (not 60) so the
+   content width is an even 40: the 39px content put the highlight box's
+   center on a half-pixel and the icons read ~0.5px right of their boxes. */
+#rail.collapsed {
+  width: 61px;
+}
+
+/* --- top header (h-12): collapse toggle + workspace label --- */
+#rail-header {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  border-bottom: 1px solid #222220;
+}
+.rail-workspace-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6f6f6a;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#rail.collapsed .rail-workspace-label {
+  opacity: 0;
+}
+/* --- scrollable middle: section headers + slot/app stacks --- */
+#rail-middle {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 10px 10px;
+  display: flex;
+  flex-direction: column;
+}
+/* tiny uppercase section headers ("PANES" / "PROVIDERS") */
+.rail-section-header {
+  padding: 10px 8px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #6f6f6a;
+  white-space: nowrap;
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#rail.collapsed .rail-section-header {
+  opacity: 0;
+}
+/* subtle hairline separating the two sections */
+.rail-divider {
+  height: 1px;
+  flex-shrink: 0;
+  margin: 8px 2px 0;
+  background: #222220;
+}
+
+/* --- shared button base --- */
+/* the icon/label gap is deliberately left at 10px in BOTH states: zeroing it
+   only when collapsed made the flex row snap the instant the class flipped,
+   juddering the icons against the smooth width transition. the icon still
+   stays put when collapsed: with the label at 0-width the extra gap just
+   overflows invisibly past it, and the icon (first flex item) never moves.
+   "never moves" only holds while the row is pinned to flex-start: the global
+   button rule sets justify-content: center, and once the label collapses the
+   10px gap overflows the content box, so centered overflow shoves every
+   icon left (and back right again as the rail opens). .rail-btn/.rail-slot
+   below therefore re-pin justify-content: flex-start. the toggle itself is
+   immune - a fixed 32px box, icon centered by justify-content: center. */
+.rail-btn,
+.rail-slot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  /* 8px left padding so the 24px icon lands near the middle of the 60px
+     collapsed rail - (60 - 1 border - 20 middle padding - 2 button border
+     - 24 icon) / 2 ≈ 6.5px - and keeps the same x when expanded, so the
+     icons never move across the toggle. The right padding stays 8px for
+     the label's ellipsis room. */
+  padding: 8px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #9b9b96;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  font-family: inherit;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.rail-btn:hover,
+.rail-slot:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: #ececea;
+}
+.rail-icon {
+  flex-shrink: 0;
+  width: 24px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1;
+}
+/* MCDicons variable icon font (public/fonts): one consistent stroke style
+   for the rail's utility glyphs - sidebar toggle, profiles, sync, settings.
+   From dist/renderer/styles.css the woff2 sits two levels up in public/. */
+@font-face {
+  font-family: "MCDicons";
+  src: url("../../public/fonts/mcdicons-variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: block;
+}
+/* font glyph in a rail button: sized to match the 20px svg slot the toggle
+   used, and inherits currentColor so it stays in step with the theme */
+.rail-glyph {
+  font-family: "MCDicons", system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 1;
+}
+/* Sidebar toggle svg: carries its own 20x20 size and 1.25 stroke (the
+   official icon spec); this just stops flex from squeezing it */
+.rail-toggle-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+/* sidebar toggle: a 32x32 ghost button. The 4px left margin lines the
+   centered 20px glyph up with the rail icons below (10 header padding
+   + 4 margin + 6 glyph inset = 20px from the edge, matching the
+   slot/footer icon column). */
+#rail-toggle {
+  width: 32px;
+  height: 32px;
+  min-height: 32px; /* override .rail-btn's 38px */
+  /* collapsed header is only 40px of free width (the faded workspace label
+     still occupies it), so without this the button shrinks to icon width:
+     the highlight loses its side buffer and the icon jumps 6px on toggle */
+  flex-shrink: 0;
+  padding: 0;
+  margin-left: 4px;
+  border-radius: 8px;
+  color: #9b9b96;
+  /* icon-only: center the glyph, overriding .rail-btn's flex-start */
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#rail-toggle:hover,
+#rail-toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ececea;
+}
+/* keyboard focus still gets an explicit ring */
+#rail-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+/* collapsed rail: the toggle is the only way back in, so it reads as the
+   active control - highlighted. Expanded, it's a muted utility button like
+   the rest of the rail. */
+#rail.collapsed #rail-toggle {
+  color: #ececea;
+  /* collapsed, the toggle's surround matches the row buttons' full-width
+     surround (rail padding 10 each side) so the highlight column is uniform;
+     the width/margin transition below slides it in sync with the rail
+     instead of snapping */
+  width: 40px;
+  margin-left: 0;
+}
+:root[data-theme="light"] #rail.rail-gpt.collapsed #rail-toggle {
+  color: var(--text);
+}
+/* fade, don't display:none - the label shrinks with the rail's width
+   transition (flex:1 + min-width:0), so killing it instantly would make
+   the text blink out a frame before the panel finishes sliding. */
+.sidebar-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#rail.collapsed .sidebar-label {
+  opacity: 0;
+}
+.sidebar-label-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* buttons compute line-height to 1em, and overflow:hidden would clip
+     descenders (g/y/p) in that box - give the line real headroom */
+  line-height: 1.45;
+}
+/* layout selector: one slot per pane */
+#rail-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* quick app shortcuts - redirect the active pane to Claude / ChatGPT;
+   wired up in renderer.ts */
+#rail-apps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* brand icons in rail buttons: same 24px slot the svg icons occupy */
+.rail-icon img {
+  display: block;
+  margin: 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+/* --- pane slots --- */
+/* no "active" highlight: every pane is live at the same time, so the slots
+   all look alike (hover alone marks one) */
+.rail-slot {
+  position: relative;
+  border-radius: 12px;
+}
+/* dashed circular "+" for empty panes; warms up to terracotta on hover */
+.rail-slot-empty {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px dashed #3f3f3c;
+  color: #9b9b96;
+  font-size: 14px;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.rail-slot:hover .rail-slot-empty {
+  border-color: rgba(165, 180, 252, 0.6);
+  color: #a5b4fc;
+}
+/* hover-revealed × that clears just this pane; hidden when the rail is collapsed */
+.rail-slot-remove {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: #6f6f6a;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  visibility: hidden;
+}
+.rail-slot:hover .rail-slot-remove {
+  visibility: visible;
+}
+.rail-slot-remove:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ececea;
+}
+#rail.collapsed .rail-slot-remove {
+  display: none;
+}
+
+/* --- provider shortcuts (Claude / ChatGPT) --- */
+/* 1px transparent border so the active pill's visible border never shifts
+   the icon */
+.rail-provider {
+  border-radius: 8px;
+}
+/* active provider: subtle elevated pill (renderer.ts highlights whichever
+   provider the ACTIVE pane - the one the user last clicked in - is showing) */
+.rail-provider.active {
+  background: #222220;
+  /* inset ring instead of a border: a real border would offset the icon
+     column by 1px in one state and not the other */
+  box-shadow: inset 0 0 0 1px #2f2f2d;
+  color: #ececea;
+}
+
+/* --- provider tint: sidebar follows the LEFTMOST pane --- */
+/* renderer.ts toggles .rail-gpt on #rail based on the first (leftmost) pane's
+   provider - the sidebar's base color is locked there and never follows pane
+   switching. Claude keeps the charcoal palette above; ChatGPT
+   gets pure black here, and pure white in light mode (where the rail's
+   hardcoded light-on-dark colors are flipped to dark-on-light so the
+   labels/icons stay readable). */
+#rail.rail-gpt {
+  background: #000000;
+  border-right-color: #1c1c1c;
+}
+#rail.rail-gpt #rail-header,
+#rail.rail-gpt #rail-bottom {
+  border-color: #1c1c1c;
+}
+#rail.rail-gpt .rail-divider {
+  background: #1c1c1c;
+}
+#rail.rail-gpt .rail-provider.active {
+  background: #1a1a1a;
+  box-shadow: inset 0 0 0 1px #2a2a2a;
+}
+:root[data-theme="light"] #rail.rail-gpt {
+  background: #ffffff;
+  border-right-color: var(--border-subtle);
+}
+:root[data-theme="light"] #rail.rail-gpt #rail-header,
+:root[data-theme="light"] #rail.rail-gpt #rail-bottom {
+  border-color: var(--border-subtle);
+}
+:root[data-theme="light"] #rail.rail-gpt .rail-divider {
+  background: var(--border-subtle);
+}
+:root[data-theme="light"] #rail.rail-gpt .rail-workspace-label,
+:root[data-theme="light"] #rail.rail-gpt .rail-section-header {
+  color: var(--text-dim);
+}
+:root[data-theme="light"] #rail.rail-gpt .rail-btn,
+:root[data-theme="light"] #rail.rail-gpt .rail-slot {
+  color: var(--text-body);
+}
+:root[data-theme="light"] #rail.rail-gpt .rail-btn:hover,
+:root[data-theme="light"] #rail.rail-gpt .rail-slot:hover,
+:root[data-theme="light"] #rail.rail-gpt #rail-toggle:hover,
+:root[data-theme="light"] #rail.rail-gpt #rail-toggle:focus-visible,
+:root[data-theme="light"] #rail.rail-gpt .rail-util:hover {
+  background: var(--hover-soft);
+  color: var(--text);
+}
+:root[data-theme="light"] #rail.rail-gpt .rail-slot-empty {
+  border-color: var(--input-border);
+  color: var(--text-dim);
+}
+:root[data-theme="light"] #rail.rail-gpt .rail-slot-remove {
+  color: var(--text-dim);
+}
+:root[data-theme="light"] #rail.rail-gpt .rail-slot-remove:hover {
+  background: var(--hover-soft);
+  color: var(--text);
+}
+:root[data-theme="light"] #rail.rail-gpt .rail-provider.active {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  color: var(--text);
+}
+
+/* --- bottom utilities footer --- */
+#rail-bottom {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-top: 1px solid #222220;
+}
+.rail-util {
+  height: 36px;
+  min-height: 36px;
+  border-radius: 8px;
+}
+.rail-util:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ececea;
+}
+/* slot picker - position: fixed, placed by renderer.ts next to the clicked slot */
+#slot-popup {
+  position: fixed;
+  top: auto;
+  right: auto;
+  width: 200px;
+  z-index: 260;
+}
+#slot-popup .popup-item {
+  cursor: pointer;
+  padding: 8px 10px;
+  align-items: center;
+  gap: 0;
+}
+.slot-popup-name {
+  flex: 1;
+  min-width: 0;
+  margin-left: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slot-none-x {
+  width: 24px;
+  flex-shrink: 0;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+/* =============================
         WEBVIEW CONTAINER
    ============================== */
 #webview-container {
   display: flex;
-  height: calc(100vh - 45px);
-  width: 100vw;
-  background: #1e1e1e;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: var(--rail-bg);
 }
 .pane {
   position: relative;
@@ -713,7 +1952,7 @@ button:hover {
   max-width: 70%;
   padding: 0 4px 0 12px;
   box-sizing: border-box;
-  background: #1e1e1e;
+  background: var(--rail-bg);
   border-radius: 0 10px 0 0;
   font-size: 13px;
 }
@@ -754,14 +1993,14 @@ button:hover {
   border-radius: 50%;
 }
 .pane-tab-close:hover {
-  color: white;
-  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  background: var(--hover-soft);
 }
 .pane-divider {
   flex: none;
   width: 5px;
   cursor: col-resize;
-  background: #333;
+  background: var(--border-strong);
   transition: background 0.15s;
 }
 .pane-divider:hover,
@@ -797,11 +2036,11 @@ button:hover {
 }
 /* selected main profile: brighter than idle, dimmer than hover so hover still reads */
 .popup-item.active-item {
-  background: #2f2f35;
+  background: var(--active-item-bg);
 }
 /* hover covers the whole row, including the little gap before the split button */
 .popup-item:hover {
-  background: #3c3c44;
+  background: var(--hover);
 }
 .split-item-btn {
   flex: none;
@@ -810,19 +2049,19 @@ button:hover {
   border-radius: 0;
   font-size: 16px;
   color: var(--text-dim);
-  background: #2d2d30;
+  background: var(--surface-2);
   transition:
     background 0.15s,
     color 0.15s;
 }
 .split-item-btn:hover {
-  color: white;
-  background: #444;
+  color: var(--text);
+  background: var(--hover);
 }
 /* lit up = this profile is the one in the split view */
 .split-item-btn.on,
 .split-item-btn.on:hover {
-  color: white;
+  color: var(--accent-ink);
   background: var(--accent);
 }
 
@@ -858,15 +2097,23 @@ button:hover {
 .drag-handle {
   flex: none;
   width: 14px;
-  text-align: center;
-  font-size: 16px;
-  line-height: 1;
-  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #555550;
   cursor: grab;
   user-select: none;
 }
+.drag-handle svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.settings-profile-card:hover .drag-handle {
+  color: #7c7c77;
+}
 .drag-handle:hover {
-  color: white;
+  color: var(--sm-text);
 }
 .settings-profile-card.dragging {
   opacity: 0.4;
@@ -888,4 +2135,221 @@ button:hover {
 }
 .settings-profile-card.drop-after::after {
   bottom: -5px;
+}
+
+/* =============================
+          Customisation
+    ============================== */
+/* Light / Dark / System selector cards with mini UI preview thumbnails.
+   The active card gets the accent border + soft tint. */
+.theme-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.theme-option {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+  background: var(--sm-card);
+  color: #b5b5b0;
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.theme-option:hover {
+  background: var(--sm-card-hover);
+  border-color: #444441;
+  color: var(--sm-text);
+}
+.theme-option.active {
+  border-color: var(--sm-accent);
+  background: rgba(165, 180, 252, 0.1);
+}
+.theme-option.active .theme-option-label {
+  color: var(--sm-accent-text);
+}
+.theme-option-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.theme-option-label svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+/* mini previews */
+.theme-preview {
+  display: flex;
+  gap: 6px;
+  height: 44px;
+  border-radius: 6px;
+  padding: 6px;
+  box-sizing: border-box;
+}
+.theme-preview-light {
+  background: #f2f1ed;
+  border: 1px solid #d6d4ce;
+}
+.theme-preview-dark {
+  background: #121211;
+  border: 1px solid #2c2c2a;
+}
+.theme-preview-split {
+  padding: 0;
+  gap: 0;
+  border: 1px solid #444440;
+  overflow: hidden;
+}
+.theme-preview-rail {
+  width: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.theme-preview-light .theme-preview-rail {
+  background: #dedcd6;
+}
+.theme-preview-dark .theme-preview-rail {
+  background: #222220;
+}
+.theme-preview-half {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  box-sizing: border-box;
+}
+.theme-preview-half.light {
+  background: #f2f1ed;
+}
+.theme-preview-half.dark {
+  background: #141413;
+}
+.theme-preview-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  min-width: 0;
+}
+.theme-preview-line {
+  height: 6px;
+  border-radius: 999px;
+}
+.theme-preview-line.w34 {
+  width: 75%;
+}
+.theme-preview-line.w50 {
+  width: 50%;
+}
+.theme-preview-light .theme-preview-line {
+  background: #cfcdc7;
+}
+.theme-preview-light .theme-preview-line.w50 {
+  background: #dfddd8;
+}
+.theme-preview-dark .theme-preview-line {
+  background: #32322f;
+}
+.theme-preview-dark .theme-preview-line.w50 {
+  background: #262624;
+}
+.theme-preview-half.light .theme-preview-line {
+  background: #cfcdc7;
+}
+.theme-preview-half.light .theme-preview-line.w50 {
+  background: #dfddd8;
+}
+.theme-preview-half.dark .theme-preview-line {
+  background: #32322f;
+}
+.theme-preview-half.dark .theme-preview-line.w50 {
+  background: #262624;
+}
+
+/* --- preferences card group (divide-y rows) --- */
+.pref-card {
+  border-radius: 12px;
+  background: var(--sm-card);
+  border: 1px solid var(--sm-border-soft);
+  overflow: hidden;
+}
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+}
+.pref-row + .pref-row {
+  border-top: 1px solid #2c2c29;
+}
+.pref-text h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sm-text);
+}
+.pref-text p {
+  margin: 2px 0 0 0;
+  font-size: 11.5px;
+  color: #858580;
+}
+/* pill toggle switch */
+.toggle-track {
+  width: 36px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #353533;
+  border: 1px solid #444441;
+  position: relative;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+.toggle-track:hover {
+  background: #3a3a38;
+}
+.toggle-track.active {
+  background: var(--sm-accent);
+  border-color: var(--sm-accent);
+}
+.toggle-track.active:hover {
+  background: var(--sm-accent-hover);
+}
+.toggle-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #f5f5f3;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.toggle-track.active .toggle-thumb {
+  transform: translateX(16px);
+  background: var(--sm-accent-ink);
+}
+/* --- disabled toggles (unsupported platform / no GPU) --- */
+.toggle-track:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.toggle-track:disabled:hover {
+  background: #353533;
 }

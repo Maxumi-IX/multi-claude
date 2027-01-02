@@ -139,4 +139,13 @@ package-lock.json
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
-package-lock.json
+
+# Project-specific
+public/favicon-internal.ico
+public/favicon-internal.png
+public/avatars/
+release-beta/
+
+# OS junk
+.DS_Store
+Thumbs.db

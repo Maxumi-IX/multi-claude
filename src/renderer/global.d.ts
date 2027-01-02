@@ -19,32 +19,74 @@ interface Profile {
   id: string;
   name: string;
   avatar: string | null;
+  // local reference only - never fetched or synced from claude.ai
+  email?: string;
 }
 
 interface UpdateInfo {
   version: string;
   currentVersion: string;
   canAutoUpdate: boolean;
+  channel: "stable" | "beta";
+}
+
+interface TransferResult {
+  ok: boolean;
+  message: string;
+  wrongPassword?: boolean;
+}
+
+interface AppSettings {
+  showDisplayEmails: boolean;
+  launchOnStartup: boolean;
+  hardwareAcceleration: boolean;
+  updateChannel: "stable" | "beta";
+  dismissedUpdateVersion: string | null;
+}
+
+interface SystemInfo {
+  appVersion: string;
+  electron: string;
+  chromium: string;
+  os: string;
 }
 
 interface Window {
   electronAPI: {
     getAppVersion: () => Promise<string>;
+    getChannel: () => Promise<string>;
     checkForUpdate: () => Promise<UpdateInfo | null>;
     openUpdatePage: () => void;
     installUpdate: () => Promise<boolean>;
     onUpdateProgress: (callback: (percent: number) => void) => void;
+    setTheme: (theme: "dark" | "light" | "system") => void;
     getProfiles: () => Promise<Profile[]>;
-    createProfile: (name: string, avatar: string | null) => Promise<Profile[]>;
+    createProfile: (
+      name: string,
+      avatar: string | null,
+      email?: string,
+    ) => Promise<Profile[]>;
     editProfile: (
       id: string,
       newName: string,
       avatar: string | null,
+      email?: string,
     ) => Promise<Profile[]>;
     reorderProfiles: (orderedIds: string[]) => Promise<Profile[]>;
     deleteProfile: (id: string) => Promise<Profile[]>;
-    minimize: () => void;
-    maximize: () => void;
-    close: () => void;
+    exportProfiles: (password: string) => Promise<TransferResult>;
+    pickImportFile: () => Promise<boolean>;
+    importProfiles: (password: string) => Promise<TransferResult>;
+    getSettings: () => Promise<AppSettings>;
+    setSetting: <K extends keyof AppSettings>(
+      key: K,
+      value: AppSettings[K],
+    ) => Promise<AppSettings>;
+    getSystemInfo: () => Promise<SystemInfo>;
+    openDataFolder: () => void;
+    openExternal: (url: string) => void;
+    restartApp: () => void;
+    getPlatform: () => Promise<string>;
+    getGpuSupport: () => Promise<boolean>;
   };
 }

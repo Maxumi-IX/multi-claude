@@ -1,76 +1,288 @@
 <!doctype html>
 <html>
   <head>
+    <title>Conclave</title>
+    <script>
+      // Apply the saved theme before the first paint so there's no flash of
+      // the wrong palette. "system" (the default) resolves via the OS setting.
+      // renderer.ts takes over from here (live updates, the picker UI).
+      (function () {
+        var t = localStorage.getItem("theme");
+        if (t !== "dark" && t !== "light") {
+          t = window.matchMedia("(prefers-color-scheme: light)").matches
+            ? "light"
+            : "dark";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <!-- custom titlebar -->
-    <div id="titlebar">
-      <div class="drag-region">
-        <img class="titlebar-icon" src="../../public/app-icon.png" alt="" />
-        <span>Multi Claude Desktop</span>
-      </div>
-
-      <div class="controls-container">
-        <!-- profile switcher dropdown: click a profile for the main view, its split button for the second view -->
-        <div class="relative">
-          <button id="profile-btn" class="no-drag">
-            <span id="current-profile">Default</span>
-            <span class="chevron">▼</span>
+    <!-- left rail + the panes it controls -->
+    <div id="app-body">
+      <div id="rail">
+        <!-- top header: collapse toggle (left) + workspace label (right,
+             expanded only). Same toggle glyph in both states - renderer.ts
+             re-sets it on each toggle. -->
+        <div id="rail-header">
+          <button
+            id="rail-toggle"
+            class="rail-btn"
+            type="button"
+            aria-controls="rail"
+            aria-expanded="true"
+            aria-keyshortcuts="Control+B"
+          >
+            <svg
+              class="rail-toggle-icon"
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.25"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2.625" y="3.625" width="14.75" height="12.75" rx="2.4" />
+              <line x1="6" y1="7.625" x2="6" y2="12.375" />
+            </svg>
           </button>
-          <div id="profile-popup" class="popup hidden">
-            <div id="profile-list"></div>
+          <span class="rail-workspace-label">Workspace</span>
+        </div>
+
+        <!-- scrollable middle: pane slots + provider shortcuts, each under a
+             tiny uppercase section header -->
+        <div id="rail-middle" class="sleek-scroll">
+          <div class="rail-section-header">Panes</div>
+
+          <!-- layout selector: one slot per pane (up to 3), filled by renderer.ts -->
+          <div id="rail-layout"></div>
+
+          <div class="rail-divider"></div>
+
+          <div class="rail-section-header">Providers</div>
+
+          <!-- quick apps: redirect the active pane to Claude / ChatGPT /
+               Gemini (wired up in renderer.ts) -->
+          <div id="rail-apps">
+            <button
+              id="rail-app-claude"
+              class="rail-btn rail-provider"
+              data-tip="Claude"
+              type="button"
+            >
+              <span class="rail-icon">
+                <img src="icons/claude.svg" alt="" width="24" height="24" />
+              </span>
+              <span class="sidebar-label">Claude</span>
+            </button>
+            <button
+              id="rail-app-chatgpt"
+              class="rail-btn rail-provider"
+              data-tip="ChatGPT"
+              type="button"
+            >
+              <span class="rail-icon">
+                <img src="icons/chatgpt.svg" alt="" width="24" height="24" />
+              </span>
+              <span class="sidebar-label">ChatGPT</span>
+            </button>
+            <button
+              id="rail-app-gemini"
+              class="rail-btn rail-provider"
+              data-tip="Gemini"
+              type="button"
+            >
+              <span class="rail-icon">
+                <img src="icons/gemini.svg" alt="" width="24" height="24" />
+              </span>
+              <span class="sidebar-label">Gemini</span>
+            </button>
           </div>
         </div>
 
-        <div class="window-controls no-drag">
-          <button id="settings-btn"><span class="cog-icon">⚙️</span></button>
-          <button id="min-btn">&minus;</button>
-          <button id="max-btn">&#9744;</button>
-          <button id="close-btn" class="close-hover">&#10005;</button>
+        <!-- bottom utilities footer: profiles / sync / settings -->
+        <div id="rail-bottom">
+          <button
+            id="rail-profiles"
+            class="rail-btn rail-util"
+            data-tip="Profiles"
+            type="button"
+          >
+            <span class="rail-icon rail-glyph" aria-hidden="true">&#xE106;</span>
+            <span class="sidebar-label">Profiles</span>
+          </button>
+          <button
+            id="rail-sync"
+            class="rail-btn rail-util"
+            data-tip="Sync"
+            type="button"
+          >
+            <span class="rail-icon rail-glyph" aria-hidden="true">&#xF0B8;</span>
+            <span class="sidebar-label">Sync</span>
+          </button>
+          <button
+            id="rail-settings"
+            class="rail-btn rail-util"
+            data-tip="Settings"
+            type="button"
+          >
+            <span class="rail-icon rail-glyph" aria-hidden="true">&#xE0D6;</span>
+            <span class="sidebar-label">Settings</span>
+          </button>
         </div>
       </div>
+
+      <!-- main webview (and any extra panes) get mounted in here -->
+      <div id="webview-container"></div>
     </div>
 
-    <!-- settings modal: profiles tab + about tab -->
+    <!-- picker that opens when you click a layout slot in the rail -->
+    <div id="slot-popup" class="popup hidden"></div>
+
+    <!-- settings modal: profiles / sync / customisation / about tabs -->
     <div id="settings-modal" class="modal hidden no-drag">
       <div class="modal-content settings-modal-content">
-        <div class="modal-header">
-          <h3>Settings</h3>
-          <button id="close-modal-btn" class="icon-btn">&#10005;</button>
-        </div>
-
-        <div class="settings-body">
+        <!-- left sidebar: header, nav, version footer -->
+        <aside class="settings-sidebar">
+          <div class="settings-sidebar-header">
+            <h2>Settings</h2>
+          </div>
           <nav class="settings-tabs" id="settings-tabs">
             <button class="tab-btn active" data-tab="profiles" type="button">
-              <span class="tab-icon">&#9635;</span>
+              <span class="tab-icon">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </span>
               <span>Profiles</span>
             </button>
+            <button class="tab-btn" data-tab="transfer" type="button">
+              <span class="tab-icon">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M7 10l5-5 5 5" />
+                  <path d="M17 14l-5 5-5-5" />
+                </svg>
+              </span>
+              <span>Sync</span>
+            </button>
+            <button class="tab-btn" data-tab="customisation" type="button">
+              <span class="tab-icon">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="4" y1="21" x2="4" y2="14" />
+                  <line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" />
+                  <line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="2" y1="14" x2="6" y2="14" />
+                  <line x1="10" y1="8" x2="14" y2="8" />
+                  <line x1="18" y1="16" x2="22" y2="16" />
+                </svg>
+              </span>
+              <span>Customisation</span>
+            </button>
             <button class="tab-btn" data-tab="about" type="button">
-              <span class="tab-icon">&#9432;</span>
+              <span class="tab-icon">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+              </span>
               <span>About</span>
             </button>
           </nav>
+          <div class="settings-sidebar-footer">
+            <span class="settings-footer-label">Desktop Utility</span>
+          </div>
+        </aside>
 
-          <div class="settings-panels">
+        <!-- right pane: unified header + scrollable body -->
+        <main class="settings-main">
+          <header class="settings-header">
+            <div class="settings-header-left">
+              <h3 id="settings-pane-title">Profiles</h3>
+              <span id="profile-count-pill" class="settings-count-pill">0</span>
+            </div>
+            <button
+              id="close-modal-btn"
+              class="settings-close-btn"
+              type="button"
+              aria-label="Close settings"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </header>
+
+          <div class="settings-body sleek-scroll">
             <section id="tab-profiles" class="tab-panel active">
-              <!-- sub-nav: list of existing profiles vs the add/edit form -->
+              <!-- segmented control: list vs add/edit form -->
               <nav class="profile-subtabs" id="profile-subtabs">
-                <button
-                  class="subtab-btn active"
-                  data-subtab="list"
-                  type="button"
-                >
-                  All Profiles
-                </button>
-                <button
-                  class="subtab-btn"
-                  data-subtab="edit"
-                  type="button"
-                  id="subtab-edit-btn"
-                >
-                  Add New
-                </button>
+                <div class="segmented-control">
+                  <button
+                    class="subtab-btn active"
+                    data-subtab="list"
+                    type="button"
+                  >
+                    All Profiles
+                  </button>
+                  <button
+                    class="subtab-btn"
+                    data-subtab="edit"
+                    type="button"
+                    id="subtab-edit-btn"
+                  >
+                    Add New
+                  </button>
+                </div>
               </nav>
 
               <div id="subtab-list" class="subtab-panel active">
@@ -79,36 +291,80 @@
 
               <!-- same form gets reused for both create and edit, see renderer.js -->
               <div id="subtab-edit" class="subtab-panel">
-                <h4 id="profile-form-heading" class="section-title">
-                  New profile
-                </h4>
-
-                <div class="avatar-picker" id="avatar-picker">
-                  <div class="avatar-picker-circle" id="avatar-picker-circle">
-                    <span id="avatar-picker-initial">?</span>
-                    <span class="plus-icon" aria-hidden="true"></span>
-                    <div class="avatar-picker-overlay">Change</div>
-                  </div>
-                  <input
-                    type="file"
-                    id="avatar-file-input"
-                    accept="image/*"
-                    hidden
-                  />
+                <div class="profile-form-head">
+                  <h4 id="profile-form-heading" class="settings-eyebrow">
+                    New Profile
+                  </h4>
+                  <button
+                    id="profile-form-back"
+                    class="back-to-list hidden"
+                    type="button"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M15 18l-6-6 6-6" />
+                    </svg>
+                    <span>Back to list</span>
+                  </button>
                 </div>
 
-                <label class="field-label" for="profile-form-name">Name</label>
-                <input
-                  type="text"
-                  id="profile-form-name"
-                  class="styled-input"
-                  placeholder="Profile name..."
-                />
+                <!-- horizontal card: avatar picker left, inputs right -->
+                <div class="profile-form-card">
+                  <div class="avatar-picker" id="avatar-picker">
+                    <div class="avatar-picker-circle" id="avatar-picker-circle">
+                      <span id="avatar-picker-initial">?</span>
+                      <span class="plus-icon" aria-hidden="true"></span>
+                      <div class="avatar-picker-overlay">Change</div>
+                    </div>
+                    <input
+                      type="file"
+                      id="avatar-file-input"
+                      accept="image/*"
+                      hidden
+                    />
+                  </div>
+
+                  <div class="profile-form-fields">
+                    <div>
+                      <label class="field-label" for="profile-form-name"
+                        >Profile Name</label
+                      >
+                      <input
+                        type="text"
+                        id="profile-form-name"
+                        class="styled-input"
+                        placeholder="e.g. Work, Personal, Client..."
+                      />
+                    </div>
+                    <div>
+                      <label class="field-label" for="profile-form-email">
+                        Display email
+                        <span class="field-label-optional">(optional)</span>
+                      </label>
+                      <input
+                        type="email"
+                        id="profile-form-email"
+                        class="styled-input"
+                        placeholder="e.g. max@example.com"
+                      />
+                      <p class="field-help">
+                        For your reference only — never synced with Claude.
+                      </p>
+                    </div>
+                  </div>
+                </div>
 
                 <div class="edit-actions">
                   <button
                     id="profile-form-cancel"
-                    class="secondary-btn"
+                    class="ghost-btn"
                     type="button"
                   >
                     Cancel
@@ -124,33 +380,436 @@
               </div>
             </section>
 
+            <section id="tab-transfer" class="tab-panel">
+              <p class="settings-eyebrow">Sync Profiles to Another Device</p>
+              <p class="settings-desc">
+                Transfer your profiles and signed-in sessions safely between
+                machines using an encrypted local archive.
+              </p>
+
+              <div class="sync-cards">
+                <div class="sync-card">
+                  <div class="sync-card-icon accent">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                  </div>
+                  <div class="sync-card-text">
+                    <h4>Export Profiles</h4>
+                    <p>
+                      Save all profiles and logins to a password-encrypted file.
+                    </p>
+                  </div>
+                  <button
+                    id="export-btn"
+                    class="primary-btn sync-card-btn"
+                    type="button"
+                  >
+                    Export...
+                  </button>
+                </div>
+
+                <div class="sync-card">
+                  <div class="sync-card-icon">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                  </div>
+                  <div class="sync-card-text">
+                    <h4>Import Profiles</h4>
+                    <p>
+                      Restore profiles from an existing encrypted backup file.
+                    </p>
+                  </div>
+                  <button
+                    id="import-btn"
+                    class="secondary-btn sync-card-btn"
+                    type="button"
+                  >
+                    Import...
+                  </button>
+                </div>
+              </div>
+
+              <p id="transfer-status" class="transfer-status"></p>
+
+              <div class="security-note">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span
+                  >End-to-end encrypted locally with your password before
+                  saving.</span
+                >
+              </div>
+            </section>
+
+            <section id="tab-customisation" class="tab-panel">
+              <p class="settings-eyebrow">Appearance</p>
+              <p class="settings-desc">
+                Choose whether the app follows your system theme or stays light
+                or dark.
+              </p>
+              <div class="theme-picker" id="theme-picker">
+                <button
+                  class="theme-option"
+                  data-theme-option="light"
+                  type="button"
+                >
+                  <span class="theme-preview theme-preview-light">
+                    <span class="theme-preview-rail"></span>
+                    <span class="theme-preview-lines">
+                      <span class="theme-preview-line w34"></span>
+                      <span class="theme-preview-line w50"></span>
+                    </span>
+                  </span>
+                  <span class="theme-option-label">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                    >
+                      <circle cx="12" cy="12" r="5" />
+                      <path
+                        d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"
+                      />
+                    </svg>
+                    <span>Light</span>
+                  </span>
+                </button>
+                <button
+                  class="theme-option"
+                  data-theme-option="dark"
+                  type="button"
+                >
+                  <span class="theme-preview theme-preview-dark">
+                    <span class="theme-preview-rail"></span>
+                    <span class="theme-preview-lines">
+                      <span class="theme-preview-line w34"></span>
+                      <span class="theme-preview-line w50"></span>
+                    </span>
+                  </span>
+                  <span class="theme-option-label">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                    >
+                      <path
+                        d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
+                      />
+                    </svg>
+                    <span>Dark</span>
+                  </span>
+                </button>
+                <button
+                  class="theme-option"
+                  data-theme-option="system"
+                  type="button"
+                >
+                  <span class="theme-preview theme-preview-split">
+                    <span class="theme-preview-half light">
+                      <span class="theme-preview-lines">
+                        <span class="theme-preview-line w34"></span>
+                        <span class="theme-preview-line w50"></span>
+                      </span>
+                    </span>
+                    <span class="theme-preview-half dark">
+                      <span class="theme-preview-lines">
+                        <span class="theme-preview-line w34"></span>
+                        <span class="theme-preview-line w50"></span>
+                      </span>
+                    </span>
+                  </span>
+                  <span class="theme-option-label">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                    >
+                      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                      <line x1="8" y1="21" x2="16" y2="21" />
+                      <line x1="12" y1="17" x2="12" y2="21" />
+                    </svg>
+                    <span>System</span>
+                  </span>
+                </button>
+              </div>
+
+              <p class="settings-eyebrow">Preferences</p>
+              <div class="pref-card">
+                <div class="pref-row">
+                  <div class="pref-text">
+                    <h4>Show display emails</h4>
+                    <p>
+                      Display your optional reference emails under each profile
+                      name.
+                    </p>
+                  </div>
+                  <button
+                    id="toggle-display-emails"
+                    class="toggle-track"
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    aria-label="Show display emails"
+                  >
+                    <span class="toggle-thumb"></span>
+                  </button>
+                </div>
+                <div class="pref-row">
+                  <div class="pref-text">
+                    <h4>Launch on startup</h4>
+                    <p id="launch-startup-desc">
+                      Automatically start Conclave when you sign in.
+                    </p>
+                  </div>
+                  <button
+                    id="toggle-launch-startup"
+                    class="toggle-track"
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    aria-label="Launch on startup"
+                  >
+                    <span class="toggle-thumb"></span>
+                  </button>
+                </div>
+                <div class="pref-row">
+                  <div class="pref-text">
+                    <h4>Hardware acceleration</h4>
+                    <p id="hardware-accel-desc">
+                      Use GPU rendering for smoother scrolling and animations.
+                      Applies on next launch.
+                    </p>
+                  </div>
+                  <button
+                    id="toggle-hardware-accel"
+                    class="toggle-track"
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    aria-label="Hardware acceleration"
+                  >
+                    <span class="toggle-thumb"></span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
             <section id="tab-about" class="tab-panel">
-              <div class="about-panel">
-                <img
-                  class="app-mark"
-                  src="../../public/app-icon.png"
-                  alt="App icon"
-                />
-                <h4 class="about-title">Multi Claude Desktop</h4>
-                <p class="about-version" id="about-version">Version</p>
-                <p class="about-desc">
-                  Run multiple isolated Claude sessions side by side, each with
-                  its own signed-in account and storage partition.
-                </p>
-                <div class="maker-credit">
+              <div class="about-header">
+                <div class="about-badge">
                   <img
-                    class="maker-badge"
-                    src="https://avatars.githubusercontent.com/u/121119545?v=4"
-                    alt="Maxumi-IX avatar"
+                    src="../../public/icons/128x128.png"
+                    alt="Conclave icon"
                   />
-                  <span class="maker-text"
+                </div>
+                <div class="about-header-text">
+                  <div class="about-title-row">
+                    <h4 class="about-title">Conclave</h4>
+                    <span class="about-version-pill" id="about-version"
+                      >Version</span
+                    >
+                    <span
+                      class="about-channel-badge"
+                      id="about-channel-badge"
+                    ></span>
+                  </div>
+                  <p class="about-desc">
+                    Run multiple isolated Claude sessions side by side.
+                  </p>
+                </div>
+              </div>
+
+              <p class="settings-eyebrow">Release channel</p>
+              <div class="pref-card">
+                <div class="pref-row">
+                  <div class="pref-text">
+                    <h4>Update channel</h4>
+                    <p>
+                      Stable follows regular releases. Beta also picks up
+                      pre-release builds, and offers to swap back when a newer
+                      stable ships.
+                    </p>
+                  </div>
+                  <div class="segmented-control" id="channel-segment">
+                    <button
+                      class="subtab-btn active"
+                      data-channel="stable"
+                      type="button"
+                    >
+                      Stable
+                    </button>
+                    <button
+                      class="subtab-btn"
+                      data-channel="beta"
+                      type="button"
+                    >
+                      Beta
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <p class="settings-eyebrow">Diagnostics &amp; Storage</p>
+              <div class="pref-card">
+                <div class="pref-row">
+                  <div class="pref-text">
+                    <h4>System Info</h4>
+                    <p>
+                      Copy version, Electron, Chromium, and OS details for bug
+                      reports.
+                    </p>
+                  </div>
+                  <button
+                    id="copy-sysinfo-btn"
+                    class="secondary-btn settings-card-btn"
+                    type="button"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path
+                        d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                      />
+                    </svg>
+                    <span>Copy System Info</span>
+                  </button>
+                </div>
+                <div class="pref-row">
+                  <div class="pref-text">
+                    <h4>Data Folder</h4>
+                    <p>
+                      Access isolated profile partitions and local app storage.
+                    </p>
+                  </div>
+                  <button
+                    id="open-data-folder-btn"
+                    class="secondary-btn settings-card-btn"
+                    type="button"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
+                      />
+                    </svg>
+                    <span>Open Data Folder</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="about-footer">
+                <div class="about-footer-links">
+                  <div class="about-footer-left">
+                    <button id="github-btn" class="ghost-btn" type="button">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                      >
+                        <path
+                          d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-1.93c-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"
+                        />
+                      </svg>
+                      <span>GitHub</span>
+                    </button>
+                    <button
+                      id="report-issue-btn"
+                      class="ghost-btn"
+                      type="button"
+                    >
+                      Report an Issue
+                    </button>
+                  </div>
+                  <button
+                    id="check-updates-btn"
+                    class="secondary-btn settings-card-btn"
+                    type="button"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"
+                      />
+                      <path d="M21 3v5h-5" />
+                    </svg>
+                    <span>Check for Updates</span>
+                  </button>
+                </div>
+                <div class="about-license-row">
+                  <span>MIT License · Unofficial desktop wrapper</span>
+                  <span class="about-crafted"
                     >Crafted by <strong>Maxumi-IX</strong></span
                   >
                 </div>
               </div>
             </section>
           </div>
-        </div>
+
+          <!-- subtle toast for in-modal feedback -->
+          <div id="settings-toast" class="settings-toast hidden">
+            <span class="settings-toast-dot"></span>
+            <span id="settings-toast-text"></span>
+          </div>
+        </main>
       </div>
     </div>
 
@@ -162,6 +821,22 @@
           id="confirm-message"
           style="color: #bbb; margin-bottom: 20px; font-size: 14px"
         ></p>
+        <label
+          id="confirm-checkbox-row"
+          style="
+            display: none;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: #999;
+            cursor: pointer;
+          "
+        >
+          <input type="checkbox" id="confirm-checkbox" />
+          <span id="confirm-checkbox-label"></span>
+        </label>
         <div style="display: flex; gap: 10px; justify-content: center">
           <button id="confirm-cancel-btn" class="secondary-btn">Cancel</button>
           <button id="confirm-yes-btn" class="danger-btn">
@@ -171,9 +846,180 @@
       </div>
     </div>
 
-    <!-- main webview (and the split one, if open) get mounted in here -->
-    <div id="webview-container"></div>
+    <!-- password popup for export (asks twice) and import (asks once) -->
+    <div id="password-modal" class="modal hidden no-drag" style="z-index: 300">
+      <div class="modal-content pw-modal-content">
+        <!-- header: lock badge + title/subtitle, close button top-right -->
+        <div class="pw-header">
+          <div class="pw-header-text">
+            <div class="pw-badge" aria-hidden="true">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </div>
+            <div class="pw-header-copy">
+              <h3 id="password-title">Password</h3>
+              <p id="password-message"></p>
+            </div>
+          </div>
+          <button
+            id="password-close-btn"
+            class="settings-close-btn"
+            type="button"
+            aria-label="Close"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            >
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
 
+        <div class="pw-body">
+          <div class="pw-field">
+            <label class="pw-label" for="password-input">Password</label>
+            <div class="pw-input-wrap">
+              <input
+                type="password"
+                id="password-input"
+                class="pw-input"
+                placeholder="Enter password..."
+                autocomplete="new-password"
+              />
+              <button
+                class="pw-eye-btn"
+                type="button"
+                data-target="password-input"
+                aria-label="Show password"
+              >
+                <svg
+                  class="pw-icon-on"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg
+                  class="pw-icon-off"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                  />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              </button>
+            </div>
+            <!-- 4-segment strength meter, export only (renderer.ts toggles it) -->
+            <div id="password-strength" class="pw-strength hidden">
+              <div class="pw-strength-segments">
+                <span class="pw-seg"></span>
+                <span class="pw-seg"></span>
+                <span class="pw-seg"></span>
+                <span class="pw-seg"></span>
+              </div>
+              <span
+                id="password-strength-label"
+                class="pw-strength-label"
+              ></span>
+            </div>
+          </div>
+
+          <div id="password-confirm-field" class="pw-field hidden">
+            <label class="pw-label" for="password-confirm"
+              >Confirm password</label
+            >
+            <div class="pw-input-wrap">
+              <input
+                type="password"
+                id="password-confirm"
+                class="pw-input"
+                placeholder="Repeat password..."
+                autocomplete="new-password"
+              />
+              <button
+                class="pw-eye-btn"
+                type="button"
+                data-target="password-confirm"
+                aria-label="Show password"
+              >
+                <svg
+                  class="pw-icon-on"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg
+                  class="pw-icon-off"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                  />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- inline validation message (hidden while empty) -->
+          <p id="password-error" class="pw-error hidden"></p>
+        </div>
+
+        <div class="pw-footer">
+          <button id="password-cancel-btn" class="ghost-btn" type="button">
+            Cancel
+          </button>
+          <button id="password-ok-btn" class="primary-btn" type="button">
+            Continue
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- tooltip.ts first: it defines the global initTooltips() that
+         renderer.js calls at startup (both are plain scripts, module:none) -->
+    <script src="tooltip.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>
