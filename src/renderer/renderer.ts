@@ -1689,6 +1689,7 @@ function renderChannelBadge(channel: string): void {
     channel === "staging" ? "Beta" : channel === "internal" ? "Internal" : "";
 }
 
+
 // checkForUpdate + the follow-up dialogs. `manual` = triggered from the About
 // tab's "Check for Updates" button, so an up-to-date result gets a toast too.
 async function runUpdateCheck(manual: boolean): Promise<void> {

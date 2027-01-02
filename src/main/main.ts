@@ -205,8 +205,13 @@ const USER_DATA_NAME = "Conclave";
 // display name set in whenReady() is cosmetic only - setPath overrides take
 // precedence over the name-derived path. This has to run before the paths
 // below (showcase already claimed its own temp dir above).
+const USER_DATA_DIR = path.join(app.getPath("appData"), USER_DATA_NAME);
 if (!SHOWCASE) {
-  app.setPath("userData", path.join(app.getPath("appData"), USER_DATA_NAME));
+  app.setPath("userData", USER_DATA_DIR);
+  // setPath only repoints Electron; it doesn't create the folder, and the
+  // module-scope saveSettings() below writes into it straight away - on a
+  // clean install that directory doesn't exist yet.
+  fs.mkdirSync(USER_DATA_DIR, { recursive: true });
 }
 
 // profiles get saved here between launches, just a flat json file in userData
