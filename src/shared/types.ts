@@ -26,6 +26,9 @@ export interface AppSettings {
   // which release stream update checks follow (Settings > About):
   // "stable" = regular releases only, "beta" = also pre-releases
   updateChannel: "stable" | "beta";
+  // version of an update the user ticked "don't remind me about" on - the
+  // automatic popup stays quiet for it, manual checks still show
+  dismissedUpdateVersion: string | null;
 }
 
 // versions shown by the About tab's "Copy System Info" button
@@ -46,13 +49,6 @@ export interface UpdateInfo {
   // which stream the found update belongs to. A "stable" update while the
   // user is on the beta channel is worded as a "swap to stable" offer.
   channel: "stable" | "beta";
-}
-
-export interface TransferResult {
-  ok: boolean;
-  message: string;
-  // true when decryption failed, so the UI can ask for the password again
-  wrongPassword?: boolean;
 }
 
 export interface TransferResult {
@@ -94,11 +90,6 @@ export interface ElectronAPI {
   pickImportFile: () => Promise<boolean>;
   // decrypts + imports the file chosen by pickImportFile
   importProfiles: (password: string) => Promise<TransferResult>;
-<<<<<<< Updated upstream
-  minimize: () => void;
-  maximize: () => void;
-  close: () => void;
-=======
   // user preferences (Settings > Customisation)
   getSettings: () => Promise<AppSettings>;
   setSetting: <K extends keyof AppSettings>(
@@ -116,7 +107,6 @@ export interface ElectronAPI {
   getPlatform: () => Promise<string>;
   // false when there's no usable GPU (software rendering only)
   getGpuSupport: () => Promise<boolean>;
->>>>>>> Stashed changes
 }
 
 // Makes `window.electronAPI` (set up by preload.ts via contextBridge) known

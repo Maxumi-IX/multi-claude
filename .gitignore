@@ -42,9 +42,6 @@ build/Release
 node_modules/
 jspm_packages/
 
-# package lock file
-package-lock.json
-
 # Snowpack dependency directory (https://snowpack.dev/)
 web_modules/
 
@@ -141,9 +138,6 @@ package-lock.json
 .yarn/unplugged
 .yarn/build-state.yml
 .yarn/install-state.gz
-<<<<<<< Updated upstream
-.pnp.*
-=======
 .pnp.*
 
 # Project-specific
@@ -155,4 +149,3 @@ release-beta/
 # OS junk
 .DS_Store
 Thumbs.db
->>>>>>> Stashed changes

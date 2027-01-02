@@ -83,6 +83,7 @@ interface RailApp {
 const RAIL_APPS: RailApp[] = [
   { id: "claude", name: "Claude", url: "https://claude.ai/new" },
   { id: "chatgpt", name: "ChatGPT", url: "https://chatgpt.com/" },
+  { id: "gemini", name: "Gemini", url: "https://gemini.google.com/app" },
 ];
 function railApp(id: string): RailApp | undefined {
   return RAIL_APPS.find((a) => a.id === id);
@@ -247,6 +248,8 @@ requireEl<HTMLButtonElement>("rail-app-claude").onclick = () =>
   openQuickApp("claude");
 requireEl<HTMLButtonElement>("rail-app-chatgpt").onclick = () =>
   openQuickApp("chatgpt");
+requireEl<HTMLButtonElement>("rail-app-gemini").onclick = () =>
+  openQuickApp("gemini");
 closeModalBtn.onclick = () => settingsModal.classList.add("hidden");
 
 // the modal element is the full-screen backdrop, so a click that lands on it
@@ -274,8 +277,6 @@ document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
   };
 });
 
-<<<<<<< Updated upstream
-=======
 // ---------------------------------------------------------------------------
 // Theme: dark / light / system, picked in Settings > Customisation. The choice
 // is stored raw in localStorage ("theme", default "system") and resolved to a
@@ -330,6 +331,7 @@ let appSettings: AppSettings = {
   launchOnStartup: false,
   hardwareAcceleration: true,
   updateChannel: "stable",
+  dismissedUpdateVersion: null,
 };
 
 const toggleDisplayEmailsBtn = requireEl<HTMLButtonElement>(
@@ -456,17 +458,11 @@ channelSegment.addEventListener("click", (e) => {
   })();
 });
 
->>>>>>> Stashed changes
 // export / import (Settings > Transfer)
 const transferStatus = requireEl<HTMLElement>("transfer-status");
 const passwordModal = requireEl<HTMLDivElement>("password-modal");
 const passwordInput = requireEl<HTMLInputElement>("password-input");
 const passwordConfirm = requireEl<HTMLInputElement>("password-confirm");
-<<<<<<< Updated upstream
-const passwordError = requireEl<HTMLElement>("password-error");
-const passwordOk = requireEl<HTMLButtonElement>("password-ok-btn");
-const passwordCancel = requireEl<HTMLButtonElement>("password-cancel-btn");
-=======
 const passwordConfirmField = requireEl<HTMLElement>("password-confirm-field");
 const passwordError = requireEl<HTMLElement>("password-error");
 const passwordOk = requireEl<HTMLButtonElement>("password-ok-btn");
@@ -479,7 +475,6 @@ const passwordStrengthLabel = requireEl<HTMLElement>(
 const passwordStrengthSegs = Array.from(
   document.querySelectorAll<HTMLElement>("#password-strength .pw-seg"),
 );
->>>>>>> Stashed changes
 
 [passwordInput, passwordConfirm].forEach((input) =>
   input.addEventListener("keypress", (e) => {
@@ -487,8 +482,6 @@ const passwordStrengthSegs = Array.from(
   }),
 );
 
-<<<<<<< Updated upstream
-=======
 // strength meter: 0-4 segments -> empty / Weak / Fair / Good / Strong.
 // only meaningful for export (where the user is choosing a new password).
 const STRENGTH_LABELS = ["", "Weak", "Fair", "Good", "Strong"];
@@ -543,7 +536,6 @@ document
     };
   });
 
->>>>>>> Stashed changes
 // popup that resolves with the typed password, or null if cancelled.
 // confirm = true shows a second field that has to match (used for export).
 function askPassword(
@@ -557,10 +549,6 @@ function askPassword(
     requireEl<HTMLElement>("password-message").textContent = message;
     passwordInput.value = "";
     passwordConfirm.value = "";
-<<<<<<< Updated upstream
-    passwordConfirm.style.display = confirm ? "" : "none";
-    passwordError.textContent = error;
-=======
     passwordOk.textContent = confirm ? "Export backup" : "Unlock & import";
     passwordConfirmField.classList.toggle("hidden", !confirm);
     passwordStrength.classList.toggle("hidden", !confirm);
@@ -573,17 +561,13 @@ function askPassword(
       .querySelectorAll(".pw-eye-btn")
       .forEach((b) => b.classList.remove("revealed"));
     setPasswordError(error);
->>>>>>> Stashed changes
     passwordModal.classList.remove("hidden");
     passwordInput.focus();
 
     const finish = (value: string | null) => {
       passwordOk.onclick = null;
       passwordCancel.onclick = null;
-<<<<<<< Updated upstream
-=======
       passwordClose.onclick = null;
->>>>>>> Stashed changes
       passwordModal.classList.add("hidden");
       passwordInput.value = "";
       passwordConfirm.value = "";
@@ -592,28 +576,17 @@ function askPassword(
 
     passwordOk.onclick = () => {
       if (confirm && passwordInput.value.length < 6) {
-<<<<<<< Updated upstream
-        passwordError.textContent = "Use at least 6 characters.";
-      } else if (confirm && passwordInput.value !== passwordConfirm.value) {
-        passwordError.textContent = "Passwords don't match.";
-      } else if (!passwordInput.value) {
-        passwordError.textContent = "Enter the password.";
-=======
         setPasswordError("Use at least 6 characters.");
       } else if (confirm && passwordInput.value !== passwordConfirm.value) {
         setPasswordError("Passwords don't match.");
       } else if (!passwordInput.value) {
         setPasswordError("Enter the password.");
->>>>>>> Stashed changes
       } else {
         finish(passwordInput.value);
       }
     };
     passwordCancel.onclick = () => finish(null);
-<<<<<<< Updated upstream
-=======
     passwordClose.onclick = () => finish(null);
->>>>>>> Stashed changes
   });
 }
 
@@ -846,8 +819,8 @@ let profilesCache: Profile[] = [];
 interface PaneInstance {
   key: string;
   profileId: string;
-  // which app (Claude / ChatGPT) this pane is showing; persisted with the
-  // layout so the pane reopens on the same site
+  // which app (Claude / ChatGPT / Gemini) this pane is showing; persisted
+  // with the layout so the pane reopens on the same site
   provider: PaneProvider;
 }
 let panes: PaneInstance[] = [];
@@ -915,11 +888,6 @@ const GUEST_PRELOAD_URL = new URL(
 function mountIn(pane: PaneView, instance: PaneInstance): void {
   pane.host.innerHTML = "";
   const wv = document.createElement("webview");
-<<<<<<< Updated upstream
-  wv.setAttribute("partition", `persist:${profileId}`); // this is what actually isolates login/cookies per profile
-  // /new is the new-chat screen; bare /chat has no conversation id and lands on a blank page
-  wv.setAttribute("src", "https://claude.ai/new");
-=======
   wv.setAttribute("partition", `persist:${instance.profileId}`); // this is what actually isolates login/cookies per profile
   wv.setAttribute("preload", GUEST_PRELOAD_URL);
   // claude.ai's Google/Apple sign-in opens its OAuth window with window.open,
@@ -929,12 +897,7 @@ function mountIn(pane: PaneView, instance: PaneInstance): void {
   // OAuth cookies still land in this profile's partition.
   wv.setAttribute("allowpopups", "");
   // /new is the new-chat screen; bare /chat has no conversation id and lands on a blank page
-  wv.setAttribute(
-    "src",
-    instance.provider === "chatgpt"
-      ? "https://chatgpt.com/"
-      : "https://claude.ai/new",
-  );
+  wv.setAttribute("src", railApp(instance.provider)?.url ?? "https://claude.ai/new");
   // manual navigation / redirects keep the pane's provider in step, so it
   // survives a relaunch (quick-app buttons set it directly before navigating)
   wv.addEventListener("did-navigate", (e) => {
@@ -955,7 +918,6 @@ function mountIn(pane: PaneView, instance: PaneInstance): void {
       setActivePane(instance.key);
     }
   });
->>>>>>> Stashed changes
   pane.host.appendChild(wv);
 }
 
@@ -971,7 +933,13 @@ function profileName(id: string | null): string {
 // last clicked in), falling back to the leftmost pane before any pane has
 // been focused.
 // ---------------------------------------------------------------------------
-type PaneProvider = "claude" | "chatgpt";
+type PaneProvider = "claude" | "chatgpt" | "gemini";
+
+// normalises anything that should become a pane provider (persisted layout
+// entries, legacy storage values, rail app ids) - unknown falls back to Claude
+function toPaneProvider(value: unknown): PaneProvider {
+  return value === "chatgpt" || value === "gemini" ? value : "claude";
+}
 
 // the pane the provider buttons act on and the rail highlight follows; null
 // until the user clicks into a pane (the leftmost pane is the default then)
@@ -996,6 +964,7 @@ function detectProviderFromUrl(url: string): PaneProvider | null {
     if (host.endsWith("chatgpt.com") || host.endsWith("openai.com")) {
       return "chatgpt";
     }
+    if (host.endsWith("gemini.google.com")) return "gemini";
     return null;
   } catch {
     return null;
@@ -1004,7 +973,8 @@ function detectProviderFromUrl(url: string): PaneProvider | null {
 
 // The sidebar's base background/theme is locked to the leftmost pane
 // (panes[0]) and never follows pane switching; only the rail's provider
-// pill keeps following the active pane.
+// pill keeps following the active pane. Gemini panes keep the default
+// charcoal palette - only ChatGPT swaps the rail tint (.rail-gpt).
 function renderRailAppTint(): void {
   const provider = panes[0]?.provider ?? "claude";
   rail.classList.toggle("rail-gpt", provider === "chatgpt");
@@ -1167,7 +1137,7 @@ function openQuickApp(appId: string): void {
   if (wv) wv.setAttribute("src", app.url);
   // remember which app this pane is showing (persisted with the layout) and
   // update the sidebar right away instead of waiting for did-navigate
-  pane.provider = app.id === "chatgpt" ? "chatgpt" : "claude";
+  pane.provider = toPaneProvider(app.id);
   savePaneState();
   renderRailAppTint();
   renderProviderActive();
@@ -1334,13 +1304,32 @@ interface DialogOptions {
   confirmText: string;
   cancelText: string | null;
   danger: boolean;
+  // when set, shows a checkbox under the message; read dialogCheckboxChecked
+  // right after the dialog closes to see what the user ticked
+  checkboxLabel?: string;
 }
+
+// checkbox state of the shared confirm dialog, valid right after showDialog
+// resolves (dialogs are modal, so nothing overlaps)
+let dialogCheckboxChecked = false;
 
 function showDialog(opts: DialogOptions): Promise<boolean> {
   return new Promise((resolve) => {
     requireEl<HTMLElement>("confirm-title").textContent = opts.title;
     requireEl<HTMLElement>("confirm-message").textContent = opts.message;
     requireEl<HTMLElement>("confirm-modal").classList.remove("hidden");
+
+    const checkboxRow = requireEl<HTMLElement>("confirm-checkbox-row");
+    const checkbox = requireEl<HTMLInputElement>("confirm-checkbox");
+    dialogCheckboxChecked = false;
+    if (opts.checkboxLabel) {
+      checkboxRow.style.display = "flex";
+      requireEl<HTMLElement>("confirm-checkbox-label").textContent =
+        opts.checkboxLabel;
+      checkbox.checked = false;
+    } else {
+      checkboxRow.style.display = "none";
+    }
 
     const yesBtn = requireEl<HTMLButtonElement>("confirm-yes-btn");
     const cancelBtn = requireEl<HTMLButtonElement>("confirm-cancel-btn");
@@ -1358,10 +1347,12 @@ function showDialog(opts: DialogOptions): Promise<boolean> {
     };
 
     yesBtn.onclick = () => {
+      dialogCheckboxChecked = checkbox.checked;
       cleanup();
       resolve(true);
     };
     cancelBtn.onclick = () => {
+      dialogCheckboxChecked = checkbox.checked;
       cleanup();
       resolve(false);
     };
@@ -1372,6 +1363,7 @@ function showDialog(opts: DialogOptions): Promise<boolean> {
 function showBusy(title: string, message: string): void {
   requireEl<HTMLElement>("confirm-title").textContent = title;
   requireEl<HTMLElement>("confirm-message").textContent = message;
+  requireEl<HTMLElement>("confirm-checkbox-row").style.display = "none";
   requireEl<HTMLButtonElement>("confirm-yes-btn").style.display = "none";
   requireEl<HTMLButtonElement>("confirm-cancel-btn").style.display = "none";
   requireEl<HTMLElement>("confirm-modal").classList.remove("hidden");
@@ -1612,7 +1604,13 @@ function restorePaneLayout(profiles: Profile[]): void {
         let legacyHint: PaneProvider | null = null;
         try {
           const legacy = localStorage.getItem(LEGACY_PROVIDER_KEY);
-          if (legacy === "claude" || legacy === "chatgpt") legacyHint = legacy;
+          if (
+            legacy === "claude" ||
+            legacy === "chatgpt" ||
+            legacy === "gemini"
+          ) {
+            legacyHint = legacy;
+          }
         } catch {
           /* storage unavailable */
         }
@@ -1626,7 +1624,7 @@ function restorePaneLayout(profiles: Profile[]): void {
               if (typeof e.id === "string") {
                 return {
                   id: e.id,
-                  provider: e.provider === "chatgpt" ? "chatgpt" : "claude",
+                  provider: toPaneProvider(e.provider),
                 };
               }
             }
@@ -1700,6 +1698,12 @@ async function runUpdateCheck(manual: boolean): Promise<void> {
     return;
   }
 
+  // "don't remind me" only silences the automatic popup; a manual check
+  // always shows, so the user can bring it back on purpose
+  if (!manual && appSettings.dismissedUpdateVersion === update.version) {
+    return;
+  }
+
   // on the beta channel, a stable update means leaving beta behind - word it
   // as a branch swap, and flip the preference so the next check doesn't
   // immediately offer to go back to beta
@@ -1717,7 +1721,14 @@ async function runUpdateCheck(manual: boolean): Promise<void> {
         : "Download",
     cancelText: "Later",
     danger: false,
+    checkboxLabel: `Don't remind me about ${update.version} again`,
   });
+
+  // remembered whichever way the user answers - ticking the box means "not
+  // this one, thanks", even when they hit Later
+  if (dialogCheckboxChecked) {
+    await setPreference("dismissedUpdateVersion", update.version);
+  }
   if (!wantsUpdate) return;
 
   if (isSwap) await setPreference("updateChannel", "stable");
@@ -1820,7 +1831,9 @@ requireEl<HTMLButtonElement>("check-updates-btn").onclick = () =>
 initTooltips();
 
 resetProfileForm();
-void loadAppSettings();
+const settingsReady = loadAppSettings();
 void applyUnsupportedToggles();
 loadProfiles();
-void initVersionAndUpdates();
+// the update check reads appSettings (dismissed version, channel), so make
+// sure the preferences are loaded before it runs
+void settingsReady.then(() => initVersionAndUpdates());

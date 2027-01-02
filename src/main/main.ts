@@ -1,6 +1,3 @@
-<<<<<<< Updated upstream
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
-=======
 import {
   app,
   BrowserWindow,
@@ -11,14 +8,10 @@ import {
   session,
   shell,
 } from "electron";
->>>>>>> Stashed changes
 import crypto from "node:crypto";
 import { autoUpdater } from "electron-updater";
 import path from "node:path";
 import fs from "node:fs";
-<<<<<<< Updated upstream
-import type { Profile, TransferResult, UpdateInfo } from "../shared/types";
-=======
 import os from "node:os";
 import type {
   AppSettings,
@@ -27,7 +20,6 @@ import type {
   TransferResult,
   UpdateInfo,
 } from "../shared/types";
->>>>>>> Stashed changes
 
 // where we look for new versions. Needs a published GitHub *Release* (not just
 // a tag) named like v1.0.4 - see checkForUpdate below.
@@ -88,16 +80,23 @@ async function checkForUpdate(): Promise<UpdateInfo | null> {
       autoUpdater.channel = betaChannel ? "beta" : "latest";
       const result = await autoUpdater.checkForUpdates();
       if (!result) return null;
-      return result.isUpdateAvailable
-        ? {
-            version: result.updateInfo.version,
-            currentVersion: app.getVersion(),
-            canAutoUpdate: true,
-            channel: result.updateInfo.version.includes("-")
-              ? "beta"
-              : "stable",
-          }
-        : null;
+      // setting autoUpdater.channel turns on allowDowngrade, so a genuinely
+      // older release (e.g. the last stable while on a newer beta) would
+      // otherwise be reported as an "update" - only surface real upgrades
+      if (
+        !result.isUpdateAvailable ||
+        !isNewer(result.updateInfo.version, app.getVersion())
+      ) {
+        return null;
+      }
+      return {
+        version: result.updateInfo.version,
+        currentVersion: app.getVersion(),
+        canAutoUpdate: true,
+        channel: result.updateInfo.version.includes("-")
+          ? "beta"
+          : "stable",
+      };
     } catch {
       // e.g. the release has no latest.yml attached - fall through to the
       // plain GitHub check below so the user still hears about the update
@@ -224,8 +223,6 @@ function saveProfiles(): void {
   fs.writeFileSync(profilesPath, JSON.stringify(profiles));
 }
 
-<<<<<<< Updated upstream
-=======
 // showcase mode seeds the three demo profiles in memory on every launch so
 // the screenshot state is deterministic and nothing touches disk. Each stands
 // in for a separate claude account: a themed svg avatar (personal/work/dev)
@@ -270,17 +267,35 @@ const DEFAULT_SETTINGS: AppSettings = {
   launchOnStartup: false,
   hardwareAcceleration: true,
   updateChannel: "stable",
+  dismissedUpdateVersion: null,
 };
 
 const settingsPath = path.join(app.getPath("userData"), "settings.json");
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
+// whether the channel preference was saved by an explicit user choice; a
+// settings.json without the key (or a missing file) counts as "no"
+let channelExplicitlySet = false;
 
 if (!SHOWCASE && fs.existsSync(settingsPath)) {
   try {
-    settings = { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(settingsPath, "utf-8")) };
+    const parsed = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
+    settings = { ...DEFAULT_SETTINGS, ...parsed };
+    channelExplicitlySet = "updateChannel" in parsed;
   } catch {
     // corrupt file - fall back to defaults rather than refusing to start
   }
+}
+
+// Default the channel exactly once, from what's actually installed: a beta
+// build follows the beta stream, a stable build the stable stream. It's
+// written to settings.json right away, so from then on the saved value is
+// what every check uses - the Settings > About picker can always override
+// it, and that choice sticks. (Without this, a beta install would default
+// to "stable" and its first launch would hear about the older stable
+// release as an "update" - the channel setter enables allowDowngrade.)
+if (!channelExplicitlySet) {
+  settings.updateChannel = hasPrerelease(app.getVersion()) ? "beta" : "stable";
+  if (!SHOWCASE) saveSettings();
 }
 
 // must happen before ready; a later toggle only takes effect next launch
@@ -303,7 +318,6 @@ function applyLoginItem(): void {
   }
 }
 
->>>>>>> Stashed changes
 // ---------------------------------------------------------------------------
 // Profile export / import. A backup holds every profile (name, avatar) plus its
 // claude.ai session cookies, so signing in on another device is one import.
@@ -454,11 +468,6 @@ async function importProfiles(password: string): Promise<TransferResult> {
     if (existing) {
       existing.name = p.name;
       existing.avatar = p.avatar || null;
-<<<<<<< Updated upstream
-      updated++;
-    } else {
-      profiles.push({ id: p.id, name: p.name, avatar: p.avatar || null });
-=======
       existing.email = p.email || undefined;
       updated++;
     } else {
@@ -468,7 +477,6 @@ async function importProfiles(password: string): Promise<TransferResult> {
         avatar: p.avatar || null,
         email: p.email || undefined,
       });
->>>>>>> Stashed changes
       added++;
     }
 
@@ -524,8 +532,6 @@ async function importProfiles(password: string): Promise<TransferResult> {
   };
 }
 
-<<<<<<< Updated upstream
-=======
 // ---------------------------------------------------------------------------
 // Channels: the same codebase launches as three different apps depending on
 // how it's started. `npm start` (dev, unpackaged) is "internal"; packaged
@@ -585,7 +591,6 @@ function channelIconPath(): string {
     : path.join(app.getAppPath(), "public/app-icon.png");
 }
 
->>>>>>> Stashed changes
 let mainWindow: BrowserWindow;
 
 app.whenReady().then(() => {
@@ -681,7 +686,7 @@ app.whenReady().then(() => {
   ipcMain.handle("get-settings", () => settings);
   ipcMain.handle(
     "set-setting",
-    (_event, key: keyof AppSettings, value: boolean | string) => {
+    (_event, key: keyof AppSettings, value: boolean | string | null) => {
       if (!(key in DEFAULT_SETTINGS)) return settings;
       if (key === "updateChannel") {
         // the one non-boolean setting: "stable" | "beta"
@@ -689,6 +694,11 @@ app.whenReady().then(() => {
           settings.updateChannel = value;
           saveSettings();
         }
+      } else if (key === "dismissedUpdateVersion") {
+        // version string of an update the user doesn't want reminded about
+        settings.dismissedUpdateVersion =
+          value === null || value === "" ? null : String(value);
+        saveSettings();
       } else if (typeof value === "boolean") {
         settings[key] = value;
         saveSettings();

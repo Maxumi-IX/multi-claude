@@ -1603,12 +1603,6 @@ button:hover {
   font-size: 16px;
   line-height: 1;
 }
-/* inline SVG brand icons (Claude / ChatGPT) - native 24px fits the rail
-   icon slot exactly */
-.rail-icon svg {
-  display: block;
-  margin: 0 auto;
-}
 /* MCDicons variable icon font (public/fonts): one consistent stroke style
    for the rail's utility glyphs - sidebar toggle, profiles, sync, settings.
    From dist/renderer/styles.css the woff2 sits two levels up in public/. */

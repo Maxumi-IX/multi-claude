@@ -41,6 +41,7 @@ interface AppSettings {
   launchOnStartup: boolean;
   hardwareAcceleration: boolean;
   updateChannel: "stable" | "beta";
+  dismissedUpdateVersion: string | null;
 }
 
 interface SystemInfo {
@@ -48,12 +49,6 @@ interface SystemInfo {
   electron: string;
   chromium: string;
   os: string;
-}
-
-interface TransferResult {
-  ok: boolean;
-  message: string;
-  wrongPassword?: boolean;
 }
 
 interface Window {
@@ -82,11 +77,6 @@ interface Window {
     exportProfiles: (password: string) => Promise<TransferResult>;
     pickImportFile: () => Promise<boolean>;
     importProfiles: (password: string) => Promise<TransferResult>;
-<<<<<<< Updated upstream
-    minimize: () => void;
-    maximize: () => void;
-    close: () => void;
-=======
     getSettings: () => Promise<AppSettings>;
     setSetting: <K extends keyof AppSettings>(
       key: K,
@@ -98,6 +88,5 @@ interface Window {
     restartApp: () => void;
     getPlatform: () => Promise<string>;
     getGpuSupport: () => Promise<boolean>;
->>>>>>> Stashed changes
   };
 }

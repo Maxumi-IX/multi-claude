@@ -4,7 +4,7 @@
 
 # Multi-Claude
 
-A clean, native-feeling desktop wrapper for [Claude.ai](https://claude.ai) that lets you run multiple isolated profiles at once.
+A clean, native-feeling desktop wrapper for [Claude.ai](https://claude.ai) and [ChatGPT](https://chatgpt.com) that lets you run multiple isolated profiles side by side.
 
 [![License](https://img.shields.io/github/license/Maxumi-IX/multi-claude?color=f0f0f0&labelColor=555555)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Maxumi-IX/multi-claude?style=flat&color=f0f0f0&labelColor=555555)](https://github.com/Maxumi-IX/multi-claude)
@@ -14,7 +14,7 @@ A clean, native-feeling desktop wrapper for [Claude.ai](https://claude.ai) that 
 ---
 
 > [!NOTE]
-> Multi-Claude is an unofficial, open-source project. It is not affiliated with, endorsed by, or associated with Anthropic. It is simply a community-built web wrapper designed to make account management easier.
+> Multi-Claude is an unofficial, open-source project. It is not affiliated with, endorsed by, or associated with Anthropic or OpenAI. It is simply a community-built web wrapper designed to make account management easier.
 
 ## Why Multi-Claude?
 
@@ -22,36 +22,51 @@ While the official Claude app is great, it doesn't support multiple profiles. If
 
 **Multi-Claude** wraps the web app in a custom interface — keeping your workspaces separate without the browser clutter.
 
-- **Zero login headaches** — switch between your work and personal accounts in two clicks
+- **Zero login headaches** — put your work and personal accounts in a pane in two clicks
 - **Fully sandboxed** — uses isolated session partitions so your cookies and data never mix
-- **Native feel** — custom title bar and borderless window design
+- **Native feel** — a clean sidebar layout with light and dark themes
 
 ## Features
 
-### Core
+### Workspace
 
-- **Isolated Sessions:** Every profile operates independently. Logging out of one doesn't affect the others.
-- **Split View:** Run two profiles side by side in one window, so you can pull from one chat and paste into another without switching. See [Using Split View](#using-split-view).
-- **Quick Switcher:** A custom title bar dropdown lets you instantly bounce between profiles.
-- **Auto-Resume:** The app remembers your last active workspace (and your split view, if you had one open) and loads it automatically on boot.
-- **Updates:** On launch the app checks GitHub for a newer release. Windows installs and AppImages can download and install it in-app; `.deb` / pacman installs get a popup linking to the releases page.
-- **Profile Management:** Easily create, edit, reorder, or wipe all data for specific profiles from the settings menu. Drag the grip (⠇) on a profile card to change its position - the title bar dropdown follows the same order. Any profile can be deleted, including Default, as long as at least one profile is left.
+- **Up to three panes:** Run up to three views side by side, each with its own profile. Drag the dividers to resize them. The same profile can be open in more than one pane. See [Using Panes](#using-panes).
+- **Claude and ChatGPT:** Switch the active pane between providers from the sidebar. Each profile keeps its own login for each.
+- **Collapsible sidebar:** Shrink it to icons only with the toggle button or `Ctrl+B`.
+- **Auto-Resume:** Your panes, and the provider each one was showing, are restored on the next launch.
 
-## Using Split View
+### Profiles
 
-1. Click the profile name in the title bar to open the profile dropdown.
-2. Each profile has a split button (◫) at the end of its row. Click it to open that profile in a second view on the right. The button lights up for the profile that's currently split.
-3. Click a different profile's split button to swap the second view, or click the lit-up one again to close the split.
-4. Drag the divider between the two views to resize them.
-5. While split, each view shows a small tab in its bottom corner with the profile name and a close (✕) button. Closing the left view promotes the right view to be your main view without reloading it.
+- **Isolated sessions:** Every profile operates independently. Logging out of one doesn't affect the others.
+- **Profile management:** Create, edit, reorder (drag the grip) and delete profiles. Any profile can be deleted, including Default, as long as one is left.
+- **Avatars and display emails:** Give each profile a picture and an optional reference email, which is never synced with Claude.
+- **Encrypted sync:** Export all profiles and their logins to a password-encrypted file (AES-256-GCM), then import it on another device.
 
-Clicking a profile's row (not its split button) still changes the **main** view, which is marked with a checkmark and a soft highlight. Both views are independent sessions, and copy/paste between them works as it normally does on your system clipboard.
+### Customisation
+
+- **Themes:** Light, dark, or follow the system.
+- **Preferences:** Show or hide display emails, launch on startup (not available on Linux), and toggle hardware acceleration.
+
+### Updates and diagnostics
+
+- **Update checks:** The app checks GitHub on launch, or on demand from **Settings > About**. Windows installs and AppImages can update in-app; `.deb` / pacman installs are sent to the releases page.
+- **Stable and Beta channels:** Opt in to pre-release builds, and swap back when a newer stable release ships.
+- **Diagnostics:** Copy system info for bug reports, or open the app's data folder.
+
+## Using Panes
+
+1. Click one of the three slots under **Panes** in the sidebar and pick a profile.
+2. Click inside a pane to make it active, then choose **Claude** or **ChatGPT** under **Providers**.
+3. Drag the dividers to resize.
+4. Close a pane with the ✕ on its corner tab or sidebar slot, or choose **None** in the slot picker. The panes to its right move left.
 
 ## Screenshots
 
-|           Profile Switcher           |            Settings Menu             |
-| :----------------------------------: | :----------------------------------: |
-| ![Switcher](screenshot/Profiles.png) | ![Settings](screenshot/Settings.png) |
+|                  Panes                  |                       Profiles                        |
+| :-------------------------------------: | :---------------------------------------------------: |
+|      ![Panes](screenshot/Main.webp)     |         ![Profiles](screenshot/Profiles.webp)         |
+|                **Sync**                 |                   **Customisation**                   |
+|      ![Sync](screenshot/Sync.webp)      |    ![Customisation](screenshot/Customisation.webp)    |
 
 ## Getting Started
 
@@ -69,11 +84,9 @@ Grab the latest release for your platform from [**Releases**](https://github.com
 ### First Launch
 
 1. Open the app (it will load a "Default" profile).
-2. Log into your primary Claude account.
-3. Click the gear icon `⚙️` in the title bar to open **Settings**.
-4. Create a new profile (e.g., "Work").
-5. Click the profile name in the title bar to switch to it, and log into your secondary account!
-6. Want both at once? Open the profile dropdown and click the split button (◫) next to the other profile.
+2. Log into your primary account.
+3. Click **Profiles** in the sidebar, choose **Add New**, and create a second profile (e.g., "Work"). It opens in a new pane.
+4. Log into your secondary account.
 
 ## Tech Stack
 

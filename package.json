@@ -5,12 +5,8 @@
     "email": "121119545+Maxumi-IX@users.noreply.github.com"
   },
   "description": "Desktop client for Claude AI",
-<<<<<<< Updated upstream
-  "version": "1.0.4-Beta2",
-=======
   "desktopName": "com.maxumi.multiclaude",
   "version": "1.1.1-beta.1",
->>>>>>> Stashed changes
   "homepage": "https://github.com/Maxumi-IX/multi-claude",
   "main": "dist/main/main.js",
   "scripts": {
@@ -20,14 +16,6 @@
     "builder": "npm run prepare-dist && electron-builder",
     "beta-builder": "npm run builder -- -c.extraMetadata.channel=staging -c.appId=com.maxumi.multiclaude.beta -c.directories.output=release-beta",
     "start": "npm run prepare-dist && electron .",
-<<<<<<< Updated upstream
-    "build": "npm run prepare-dist && electron-builder --win",
-    "build:linux": "npm run prepare-dist && electron-builder --linux AppImage",
-    "build:arch": "npm run prepare-dist && electron-builder --linux pacman",
-    "build:deb": "npm run prepare-dist && electron-builder --linux deb",
-    "release": "npm run prepare-dist && electron-builder --win --publish always",
-    "release:linux": "npm run prepare-dist && electron-builder --linux AppImage pacman deb --publish always"
-=======
     "showcase": "npm run prepare-dist && electron . --showcase",
     "build:win": "npm run builder -- --win",
     "build:linux": "npm run builder -- --linux AppImage pacman deb",
@@ -45,7 +33,6 @@
     "prerelease:win": "npm run prepare-dist && node scripts/publish.js --prerelease --staging --win --publish always",
     "prerelease:linux": "npm run prepare-dist && node scripts/publish.js --prerelease --staging --linux AppImage pacman deb --publish always",
     "prerelease:bump": "node scripts/bump-beta.js"
->>>>>>> Stashed changes
   },
   "build": {
     "appId": "com.maxumi.multiclaude",
@@ -73,7 +60,7 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "public/favicon-production.ico"
+      "icon": "public/icon.ico"
     },
     "linux": {
       "target": [
@@ -93,8 +80,8 @@
       "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
       "runAfterFinish": true,
-      "installerIcon": "public/favicon-production.ico",
-      "uninstallerIcon": "public/favicon-production.ico"
+      "installerIcon": "public/icon.ico",
+      "uninstallerIcon": "public/icon.ico"
     },
     "pacman": {
       "depends": [

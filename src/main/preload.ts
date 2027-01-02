@@ -24,11 +24,6 @@ const electronAPI: ElectronAPI = {
   exportProfiles: (password) => ipcRenderer.invoke("export-profiles", password),
   pickImportFile: () => ipcRenderer.invoke("pick-import-file"),
   importProfiles: (password) => ipcRenderer.invoke("import-profiles", password),
-<<<<<<< Updated upstream
-  minimize: () => ipcRenderer.send("window-min"),
-  maximize: () => ipcRenderer.send("window-max"),
-  close: () => ipcRenderer.send("window-close"),
-=======
   getSettings: () => ipcRenderer.invoke("get-settings"),
   setSetting: (key, value) => ipcRenderer.invoke("set-setting", key, value),
   getSystemInfo: () => ipcRenderer.invoke("get-system-info"),
@@ -37,7 +32,6 @@ const electronAPI: ElectronAPI = {
   restartApp: () => ipcRenderer.send("restart-app"),
   openDataFolder: () => ipcRenderer.invoke("open-data-folder"),
   openExternal: (url) => ipcRenderer.send("open-external", url),
->>>>>>> Stashed changes
 };
 
 contextBridge.exposeInMainWorld("electronAPI", electronAPI);

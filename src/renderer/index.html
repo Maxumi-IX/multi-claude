@@ -65,8 +65,8 @@
 
           <div class="rail-section-header">Providers</div>
 
-          <!-- quick apps: redirect the active pane to Claude / ChatGPT
-               (wired up in renderer.ts) -->
+          <!-- quick apps: redirect the active pane to Claude / ChatGPT /
+               Gemini (wired up in renderer.ts) -->
           <div id="rail-apps">
             <button
               id="rail-app-claude"
@@ -75,18 +75,7 @@
               type="button"
             >
               <span class="rail-icon">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 2000 2000"
-                >
-                  <rect width="2000" height="2000" rx="425" fill="#DA7756" />
-                  <path
-                    fill="#FEFEFE"
-                    d="M650 273L604 335L621 417L757 646L841 803L827 808L486 548L418 540L378 584L387 644L410 674L850 976L849 983L821 987L676 971L297 946L269 965L266 986L297 1028L331 1036L842 1057L847 1068L841 1081L554 1241L437 1321L423 1337L420 1382L449 1409L517 1400L910 1149L910 1159L852 1226L596 1559L591 1602L635 1624L659 1614L764 1502L984 1202L994 1200L968 1359L905 1658L925 1706L961 1733L1005 1716L1025 1690L1065 1251L1072 1245L1230 1494L1316 1614L1356 1621L1394 1607L1403 1587L1396 1522L1226 1268L1227 1254L1236 1256L1426 1417L1538 1501L1559 1504L1578 1477L1569 1440L1227 1122L1230 1115L1649 1214L1728 1176L1732 1147L1701 1107L1657 1078L1475 1064L1341 1063L1233 1049L1706 939L1727 891L1722 866L1672 842L1470 877L1280 917L1274 911L1322 825L1519 567L1538 497L1494 431L1430 430L1399 454L1297 565L1124 783L1112 783L1188 346L1158 303L1125 287L1079 316L1055 375L1014 825L1005 826L982 756L856 511L762 297L734 273L685 266Z"
-                  />
-                </svg>
+                <img src="icons/claude.svg" alt="" width="24" height="24" />
               </span>
               <span class="sidebar-label">Claude</span>
             </button>
@@ -97,21 +86,20 @@
               type="button"
             >
               <span class="rail-icon">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                >
-                  <rect width="24" height="24" rx="5.25" fill="#6B9E8A" />
-                  <g transform="translate(2.4 2.4) scale(0.8)" fill="#FFFFFF">
-                    <path
-                      d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.073zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364l2.0201-1.1638a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.305 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0572V6.075a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"
-                    />
-                  </g>
-                </svg>
+                <img src="icons/chatgpt.svg" alt="" width="24" height="24" />
               </span>
               <span class="sidebar-label">ChatGPT</span>
+            </button>
+            <button
+              id="rail-app-gemini"
+              class="rail-btn rail-provider"
+              data-tip="Gemini"
+              type="button"
+            >
+              <span class="rail-icon">
+                <img src="icons/gemini.svg" alt="" width="24" height="24" />
+              </span>
+              <span class="sidebar-label">Gemini</span>
             </button>
           </div>
         </div>
@@ -184,10 +172,6 @@
               <span>Profiles</span>
             </button>
             <button class="tab-btn" data-tab="transfer" type="button">
-<<<<<<< Updated upstream
-              <span class="tab-icon">&#8645;</span>
-              <span>Transfer</span>
-=======
               <span class="tab-icon">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -227,7 +211,6 @@
                 </svg>
               </span>
               <span>Customisation</span>
->>>>>>> Stashed changes
             </button>
             <button class="tab-btn" data-tab="about" type="button">
               <span class="tab-icon">
@@ -398,26 +381,6 @@
             </section>
 
             <section id="tab-transfer" class="tab-panel">
-<<<<<<< Updated upstream
-              <h4 class="section-title">Move profiles to another device</h4>
-              <p class="about-desc" style="text-align: left">
-                Export all profiles and their logins to a password-encrypted file,
-                then import it on another device.
-              </p>
-              <div class="edit-actions">
-                <button id="import-btn" class="secondary-btn" type="button">
-                  Import
-                </button>
-                <button id="export-btn" class="primary-btn" type="button">
-                  Export
-                </button>
-              </div>
-              <p
-                id="transfer-status"
-                class="about-desc"
-                style="text-align: left"
-              ></p>
-=======
               <p class="settings-eyebrow">Sync Profiles to Another Device</p>
               <p class="settings-desc">
                 Transfer your profiles and signed-in sessions safely between
@@ -667,7 +630,6 @@
                   </button>
                 </div>
               </div>
->>>>>>> Stashed changes
             </section>
 
             <section id="tab-about" class="tab-panel">
@@ -859,6 +821,22 @@
           id="confirm-message"
           style="color: #bbb; margin-bottom: 20px; font-size: 14px"
         ></p>
+        <label
+          id="confirm-checkbox-row"
+          style="
+            display: none;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: #999;
+            cursor: pointer;
+          "
+        >
+          <input type="checkbox" id="confirm-checkbox" />
+          <span id="confirm-checkbox-label"></span>
+        </label>
         <div style="display: flex; gap: 10px; justify-content: center">
           <button id="confirm-cancel-btn" class="secondary-btn">Cancel</button>
           <button id="confirm-yes-btn" class="danger-btn">
@@ -870,46 +848,6 @@
 
     <!-- password popup for export (asks twice) and import (asks once) -->
     <div id="password-modal" class="modal hidden no-drag" style="z-index: 300">
-<<<<<<< Updated upstream
-      <div class="modal-content" style="width: 320px">
-        <h3 id="password-title" style="margin-top: 0">Password</h3>
-        <p
-          id="password-message"
-          style="color: #bbb; margin-bottom: 14px; font-size: 14px"
-        ></p>
-        <input
-          type="password"
-          id="password-input"
-          class="styled-input"
-          placeholder="Password..."
-        />
-        <input
-          type="password"
-          id="password-confirm"
-          class="styled-input"
-          placeholder="Confirm password..."
-          style="margin-top: 10px"
-        />
-        <p
-          id="password-error"
-          style="color: #e57373; font-size: 13px; min-height: 16px; margin: 8px 0 0"
-        ></p>
-        <div
-          style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px"
-        >
-          <button id="password-cancel-btn" class="secondary-btn" type="button">
-            Cancel
-          </button>
-          <button id="password-ok-btn" class="primary-btn" type="button">
-            Continue
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- main webview (and the split one, if open) get mounted in here -->
-    <div id="webview-container"></div>
-=======
       <div class="modal-content pw-modal-content">
         <!-- header: lock badge + title/subtitle, close button top-right -->
         <div class="pw-header">
@@ -951,7 +889,6 @@
             </svg>
           </button>
         </div>
->>>>>>> Stashed changes
 
         <div class="pw-body">
           <div class="pw-field">
